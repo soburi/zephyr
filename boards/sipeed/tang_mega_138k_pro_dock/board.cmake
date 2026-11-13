@@ -2,23 +2,30 @@
 # SPDX-License-Identifier: Apache-2.0
 
 if(CONFIG_XIP)
-  set(flash_offset 0x600000)
-
   if(DEFINED ENV{TANG_MEGA_138K_PRO_DOCK_FLASH_OFFSET})
-    set(flash_offset "$ENV{TANG_MEGA_138K_PRO_DOCK_FLASH_OFFSET}")
-  elseif(CONFIG_FLASH_USES_MAPPED_PARTITION)
+    set(BOARD_FLASH_FIRMWARE_OFFSET "$ENV{TANG_MEGA_138K_PRO_DOCK_FLASH_OFFSET}")
+  else()
+    set(BOARD_FLASH_FIRMWARE_OFFSET 0x600000)
+  endif()
+  math(EXPR BOARD_FLASH_FIRMWARE_OFFSET_VALUE "${BOARD_FLASH_FIRMWARE_OFFSET}"
+    OUTPUT_FORMAT HEXADECIMAL
+  )
+
+  if(CONFIG_FLASH_USES_MAPPED_PARTITION)
     dt_chosen(code_partition_path PROPERTY "zephyr,code-partition")
     dt_reg_addr(code_partition_addr PATH "${code_partition_path}")
     dt_chosen(flash_path PROPERTY "zephyr,flash")
     dt_reg_addr(flash_addr PATH "${flash_path}")
     math(EXPR flash_offset
-      "${flash_offset} + ${code_partition_addr} - ${flash_addr}"
+      "${BOARD_FLASH_FIRMWARE_OFFSET_VALUE} + ${code_partition_addr} - ${flash_addr}"
       OUTPUT_FORMAT HEXADECIMAL
     )
   elseif(CONFIG_FLASH_LOAD_OFFSET)
-    math(EXPR flash_offset "${flash_offset} + ${CONFIG_FLASH_LOAD_OFFSET}"
+    math(EXPR flash_offset "${BOARD_FLASH_FIRMWARE_OFFSET_VALUE} + ${CONFIG_FLASH_LOAD_OFFSET}"
       OUTPUT_FORMAT HEXADECIMAL
     )
+  else()
+    set(flash_offset ${BOARD_FLASH_FIRMWARE_OFFSET_VALUE})
   endif()
 
   board_runner_args(openfpgaloader
