@@ -25,12 +25,13 @@ config PCIE_EPC_INIT_PRIORITY
 	  EPC device is attached to, if any.
 
 config PCIE_EPC_LITEPCIE
-	bool "LitePCIe inbound endpoint controller"
+	bool "LitePCIe endpoint controller"
 	default y
 	depends on DT_HAS_LITEX_PCIE_EPC_ENABLED
 	help
-	  Single-function, fixed BAR0 endpoint controller. Configuration
-	  space programming, outbound windows and interrupts are unsupported.
+	  Single-function endpoint controller with a fixed BAR0, mapped on
+	  memory or serviced in software, an outbound window and MSI. The
+	  configuration space is fixed in the hard IP.
 
 config PCIE_EPC_QEMU
 	bool "QEMU PCI EPC driver"

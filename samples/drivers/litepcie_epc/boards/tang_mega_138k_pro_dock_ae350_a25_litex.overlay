@@ -6,7 +6,7 @@
 / {
 	pcie_epc: pcie-epc@e8003000 {
 		compatible = "litex,pcie-epc";
-		reg = <0xe8003000 0x10>;
+		reg = <0xe8003000 0x4c>, <0xe9000000 0x200000>;
 		bar0-size = <0x100000>;
 		max-functions = <1>;
 	};

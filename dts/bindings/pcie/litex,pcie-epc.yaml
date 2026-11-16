@@ -1,12 +1,25 @@
 # Copyright The Zephyr Project Contributors
 # SPDX-License-Identifier: Apache-2.0
 
-description: LitePCIe firmware-controlled inbound BAR0 controller (ABI v1)
+description: |
+  LitePCIe firmware-controlled endpoint controller (CSR interface v2).
+
+  The controller has one function with a fixed BAR 0, either mapped on the
+  memory of the function or serviced by the function, an outbound window
+  on the memory of the host, and MSI.
 compatible: "litex,pcie-epc"
 include: pcie-epc.yaml
 properties:
   reg:
     required: true
+    description: |
+      CSR block of the controller, followed by the outbound window. Without
+      the window the controller cannot map host addresses.
+
+  interrupts:
+    description: |
+      Interrupt of the controller, raised by a host access to a BAR the
+      function services. Without it the function polls for the accesses.
   bar0-size:
     type: int
     required: true

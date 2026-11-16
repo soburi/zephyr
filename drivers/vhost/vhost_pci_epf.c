@@ -25,7 +25,8 @@ LOG_MODULE_REGISTER(vhost_pci_epf, CONFIG_VHOST_LOG_LEVEL);
 /*
  * Modern VIRTIO PCI interface ("Virtio Over PCI Bus" in the VIRTIO
  * specification), without MSI-X. The structures the capabilities point at
- * lie in BAR 0.
+ * lie in BAR 0. The function interrupts the host with the MSI the host has
+ * enabled, or else with INTx.
  */
 #define VIRTIO_PCI_BAR                   0
 #define VIRTIO_PCI_VENDOR_ID             0x1af4
@@ -67,6 +68,9 @@ LOG_MODULE_REGISTER(vhost_pci_epf, CONFIG_VHOST_LOG_LEVEL);
 /* The function has no MSI-X capability */
 #define VIRTIO_MSI_NO_VECTOR 0xffffU
 
+/* The MSI of the function, numbered from 1 */
+#define VIRTIO_PCI_MSI_NUM 1U
+
 /* Transport features the controller does not implement */
 #define VIRTIO_F_SR_IOV            37
 #define VIRTIO_F_NOTIFICATION_DATA 38
@@ -74,10 +78,11 @@ LOG_MODULE_REGISTER(vhost_pci_epf, CONFIG_VHOST_LOG_LEVEL);
 #define VIRTIO_F_RING_RESET        40
 #define VIRTIO_F_ADMIN_VQ          41
 
+/* The rings are mapped with the layout of a split virtqueue */
 #define SUPPORTED_FEATURES                                                                  \
-	(UINT64_MAX & ~(BIT64(VIRTIO_F_SR_IOV) | BIT64(VIRTIO_F_NOTIFICATION_DATA) |               \
-			BIT64(VIRTIO_F_NOTIF_CONFIG_DATA) | BIT64(VIRTIO_F_RING_RESET) |           \
-			BIT64(VIRTIO_F_ADMIN_VQ)))
+	(UINT64_MAX & ~(BIT64(VIRTIO_F_RING_PACKED) | BIT64(VIRTIO_F_SR_IOV) |                     \
+			BIT64(VIRTIO_F_NOTIFICATION_DATA) | BIT64(VIRTIO_F_NOTIF_CONFIG_DATA) |    \
+			BIT64(VIRTIO_F_RING_RESET) | BIT64(VIRTIO_F_ADMIN_VQ)))
 #define MANDATORY_FEATURES BIT64(VIRTIO_F_VERSION_1)
 
 /* Granularity of the outbound address windows */
@@ -140,14 +145,20 @@ struct vhost_pci_epf_data {
 	struct k_work_delayable poll_work;
 	/* Programs the function when the EPC reports its core initialization */
 	struct k_work core_init_work;
+	/* Resets the device when the EPC reports the loss of the link */
+	struct k_work link_down_work;
 	/* One bit per queue the driver notified */
 	atomic_t kicked;
 	/* Protects the fields below and the queues */
 	struct k_mutex lock;
-	/* Memory behind BAR 0, whose accesses the function serves */
+	/* Memory behind BAR 0, whose accesses the function serves; NULL without a BAR heap */
 	void *bar_mem;
+	/* The function is bound to the EPC */
+	bool bound;
 	/* The EPC notifies the host accesses to BAR 0 */
 	bool access_notified;
+	/* The function has an MSI capability */
+	bool msi_capable;
 	uint16_t queue_select;
 	uint32_t device_feature_select;
 	uint32_t driver_feature_select;
@@ -167,7 +178,7 @@ static struct vhost_pci_epf_queue *get_queue(const struct device *dev, uint16_t 
 	return (queue_id < config->num_queues) ? &config->queues[queue_id] : NULL;
 }
 
-/* Sizes of the parts of a split virtqueue, without the event index fields */
+/* Sizes of the parts of a split virtqueue, with the event index fields */
 static size_t vring_desc_size(uint16_t num)
 {
 	return sizeof(struct virtq_desc) * num;
@@ -175,12 +186,12 @@ static size_t vring_desc_size(uint16_t num)
 
 static size_t vring_driver_size(uint16_t num)
 {
-	return sizeof(uint16_t) * (2U + num);
+	return sizeof(uint16_t) * (3U + num);
 }
 
 static size_t vring_device_size(uint16_t num)
 {
-	return sizeof(uint16_t) * 2U + sizeof(struct virtq_used_elem) * num;
+	return sizeof(uint16_t) * 3U + sizeof(struct virtq_used_elem) * num;
 }
 
 static int map_bus_addr(const struct device *dev, uint64_t bus_addr, size_t len,
@@ -346,6 +357,18 @@ static void reset_queues(const struct device *dev)
 	}
 }
 
+/* Deassert INTx; a controller without INTx has nothing to deassert */
+static int deassert_irq(const struct device *dev)
+{
+	const struct vhost_pci_epf_config *config = dev->config;
+	struct vhost_pci_epf_data *data = dev->data;
+	int ret;
+
+	ret = pcie_epc_set_legacy_irq(config->epc, data->epf.funcno, false);
+
+	return (ret == -ENOTSUP) ? 0 : ret;
+}
+
 static int raise_irq(const struct device *dev, uint8_t isr)
 {
 	const struct vhost_pci_epf_config *config = dev->config;
@@ -354,8 +377,13 @@ static int raise_irq(const struct device *dev, uint8_t isr)
 
 	k_mutex_lock(&data->lock, K_FOREVER);
 	data->isr |= isr;
-	/* The level stays asserted until the driver reads the ISR status */
-	ret = pcie_epc_set_legacy_irq(config->epc, data->epf.funcno, true);
+	if (data->msi_capable && (pcie_epc_get_msi(config->epc, data->epf.funcno) > 0)) {
+		ret = pcie_epc_raise_irq(config->epc, data->epf.funcno, PCIE_EPC_IRQ_MSI,
+					 VIRTIO_PCI_MSI_NUM);
+	} else {
+		/* The level stays asserted until the driver reads the ISR status */
+		ret = pcie_epc_set_legacy_irq(config->epc, data->epf.funcno, true);
+	}
 	k_mutex_unlock(&data->lock);
 
 	if (ret < 0) {
@@ -423,7 +451,6 @@ static uint64_t *queue_field(struct vhost_pci_epf_queue *queue, uint32_t off)
 
 static void write_status(const struct device *dev, uint8_t status)
 {
-	const struct vhost_pci_epf_config *config = dev->config;
 	struct vhost_pci_epf_data *data = dev->data;
 
 	if (status == 0U) {
@@ -436,7 +463,7 @@ static void write_status(const struct device *dev, uint8_t status)
 		data->queue_select = 0;
 		data->status = 0;
 		data->isr = 0;
-		(void)pcie_epc_set_legacy_irq(config->epc, data->epf.funcno, false);
+		(void)deassert_irq(dev);
 		return;
 	}
 
@@ -476,6 +503,7 @@ static void enable_queue(const struct device *dev, uint16_t queue_id)
 
 static int common_write(const struct device *dev, struct pcie_epc_bar_access *access)
 {
+	const struct vhost_pci_epf_config *config = dev->config;
 	struct vhost_pci_epf_data *data = dev->data;
 	struct vhost_pci_epf_queue *queue = get_queue(dev, data->queue_select);
 	const uint32_t off = access->offset - COMMON_CFG_OFF;
@@ -483,11 +511,17 @@ static int common_write(const struct device *dev, struct pcie_epc_bar_access *ac
 
 	switch (off) {
 	case COMMON_DEVICE_FEATURE_SELECT:
+		if (access->size != 4U) {
+			return -EINVAL;
+		}
 		data->device_feature_select = value;
-		return access->size == 4U ? 0 : -EINVAL;
+		return 0;
 	case COMMON_DRIVER_FEATURE_SELECT:
+		if (access->size != 4U) {
+			return -EINVAL;
+		}
 		data->driver_feature_select = value;
-		return access->size == 4U ? 0 : -EINVAL;
+		return 0;
 	case COMMON_DRIVER_FEATURE:
 		if (access->size != 4U) {
 			return -EINVAL;
@@ -506,15 +540,18 @@ static int common_write(const struct device *dev, struct pcie_epc_bar_access *ac
 		write_status(dev, value);
 		return 0;
 	case COMMON_QUEUE_SELECT:
+		if (access->size != 2U) {
+			return -EINVAL;
+		}
 		data->queue_select = value;
-		return access->size == 2U ? 0 : -EINVAL;
+		return 0;
 	case COMMON_QUEUE_SIZE:
 		if (access->size != 2U) {
 			return -EINVAL;
 		}
 		/* A split virtqueue has a power of two entries, at most the maximum */
 		if ((queue != NULL) && !queue->enabled && (value != 0U) &&
-		    IS_POWER_OF_TWO(value) && (value <= queue->size)) {
+		    IS_POWER_OF_TWO(value) && (value <= config->queue_size)) {
 			queue->size = value;
 		}
 		return 0;
@@ -659,7 +696,7 @@ static int serve_access(const struct device *dev, struct pcie_epc_bar_access *ac
 		/* Reading the ISR status acknowledges the interrupt */
 		access->value = data->isr;
 		data->isr = 0U;
-		return pcie_epc_set_legacy_irq(config->epc, data->epf.funcno, false);
+		return deassert_irq(dev);
 	}
 
 	if (off == NOTIFY_CFG_OFF) {
@@ -948,7 +985,7 @@ static int vhost_pci_epf_set_device_features(const struct device *dev, uint64_t 
 
 	k_mutex_lock(&data->lock, K_FOREVER);
 
-	if (data->bar_mem == NULL) {
+	if (!data->bound) {
 		ret = -ENODEV;
 	} else if (data->status != 0U) {
 		/* The driver may have read the features already */
@@ -1109,6 +1146,24 @@ static void vhost_pci_epf_core_init(struct pcie_epf_device_s *epf)
 	(void)k_work_submit_to_queue(&data->workq, &data->core_init_work);
 }
 
+/* The driver is gone with the link; it sets the device up again once the link is back */
+static void link_down_handler(struct k_work *work)
+{
+	struct vhost_pci_epf_data *data =
+		CONTAINER_OF(work, struct vhost_pci_epf_data, link_down_work);
+
+	k_mutex_lock(&data->lock, K_FOREVER);
+	write_status(data->dev, 0U);
+	k_mutex_unlock(&data->lock);
+}
+
+static void vhost_pci_epf_link_down(struct pcie_epf_device_s *epf)
+{
+	struct vhost_pci_epf_data *data = CONTAINER_OF(epf, struct vhost_pci_epf_data, epf);
+
+	(void)k_work_submit_to_queue(&data->workq, &data->link_down_work);
+}
+
 /* Add a VIRTIO vendor-specific capability pointing at a range of BAR 0 */
 static int add_virtio_cap(struct pcie_epf_device_s *epf, uint8_t cfg_type, uint32_t offset,
 			  uint32_t length, bool notify)
@@ -1167,6 +1222,8 @@ static int vhost_pci_epf_bind(struct pcie_epf_device_s *epf)
 	const struct vhost_pci_epf_config *config = dev->config;
 	struct vhost_pci_epf_data *data = dev->data;
 	const struct pcie_epc_features_s *features;
+	const struct pcie_epc_ctrl_s *ctrl = epf->epc->data;
+	size_t bar_size = DEVICE_CFG_OFF + config->config_data_len;
 	int ret;
 
 	features = pcie_epc_get_features(epf->epc, epf->funcno);
@@ -1180,9 +1237,8 @@ static int vhost_pci_epf_bind(struct pcie_epf_device_s *epf)
 	}
 
 	/* Polling cannot follow the registers the common configuration banks by selectors */
-	if (!features->bar_access || !features->capability_writable) {
-		LOG_ERR("%s: the controller needs software BAR access and capabilities",
-			dev->name);
+	if (!features->bar_access) {
+		LOG_ERR("%s: the controller needs software BAR access", dev->name);
 		return -ENOTSUP;
 	}
 
@@ -1190,15 +1246,36 @@ static int vhost_pci_epf_bind(struct pcie_epf_device_s *epf)
 		epf->bar[VIRTIO_PCI_BAR].flags |= PCI_BASE_ADDRESS_MEM_TYPE_64;
 	}
 
+	if (bar_size > features->bar_fixed_size[VIRTIO_PCI_BAR]) {
+		if (features->bar_fixed_size[VIRTIO_PCI_BAR] != 0U) {
+			LOG_ERR("%s: BAR%d is too small", dev->name, VIRTIO_PCI_BAR);
+			return -ENOTSUP;
+		}
+	} else {
+		bar_size = features->bar_fixed_size[VIRTIO_PCI_BAR];
+	}
+
 	/* The EPC serves the accesses to BAR 0 to the function, the memory stays unused */
-	data->bar_mem = pcie_epf_alloc_space(epf, VIRTIO_PCI_BAR,
-					     DEVICE_CFG_OFF + config->config_data_len,
-					     features->align);
-	if (data->bar_mem == NULL) {
-		return -ENOMEM;
+	if (ctrl->dmaheap != NULL) {
+		data->bar_mem = pcie_epf_alloc_space(epf, VIRTIO_PCI_BAR, bar_size,
+						     features->align);
+		if (data->bar_mem == NULL) {
+			return -ENOMEM;
+		}
+	} else {
+		/* A controller without a heap for the BAR memory takes a BAR without memory */
+		epf->bar[VIRTIO_PCI_BAR].phys_addr = 0U;
+		epf->bar[VIRTIO_PCI_BAR].addr = NULL;
+		epf->bar[VIRTIO_PCI_BAR].size = bar_size;
+		epf->bar[VIRTIO_PCI_BAR].barno = VIRTIO_PCI_BAR;
+		epf->bar[VIRTIO_PCI_BAR].flags |= (bar_size > UINT32_MAX)
+							  ? PCI_BASE_ADDRESS_MEM_TYPE_64
+							  : PCI_BASE_ADDRESS_MEM_TYPE_32;
 	}
 
 	data->access_notified = features->bar_access_notifier;
+	data->msi_capable = features->msi_capable;
+	data->bound = true;
 	LOG_DBG("%s: BAR accesses %s", dev->name, data->access_notified ? "notified" : "polled");
 
 	k_mutex_lock(&data->lock, K_FOREVER);
@@ -1207,9 +1284,24 @@ static int vhost_pci_epf_bind(struct pcie_epf_device_s *epf)
 	data->isr = 0;
 	k_mutex_unlock(&data->lock);
 
-	ret = add_caps(epf);
-	if (ret < 0) {
-		goto err_free;
+	if (features->capability_writable) {
+		ret = add_caps(epf);
+		if (ret < 0) {
+			goto err_free;
+		}
+	} else {
+		/* As for the header, the hardware has to describe the VIRTIO structures */
+		LOG_WRN("%s: the controller has a fixed configuration space, it must hold the "
+			"VIRTIO capabilities",
+			dev->name);
+	}
+
+	if (features->msi_capable) {
+		ret = pcie_epc_set_msi(epf->epc, epf->funcno, VIRTIO_PCI_MSI_NUM);
+		if ((ret < 0) && (ret != -ENOTSUP)) {
+			LOG_ERR("%s: failed to set up MSI: %d", dev->name, ret);
+			goto err_free;
+		}
 	}
 
 	if (!features->core_init_notifier) {
@@ -1233,6 +1325,7 @@ err_free:
 	/* The framework removes the capabilities of a function that fails to bind */
 	pcie_epf_free_space(epf, VIRTIO_PCI_BAR, data->bar_mem);
 	data->bar_mem = NULL;
+	data->bound = false;
 	return ret;
 }
 
@@ -1245,6 +1338,7 @@ static void vhost_pci_epf_unbind(struct pcie_epf_device_s *epf)
 	int ret;
 
 	k_work_cancel_sync(&data->core_init_work, &sync);
+	k_work_cancel_sync(&data->link_down_work, &sync);
 	k_work_cancel_delayable_sync(&data->poll_work, &sync);
 	ret = pcie_epc_bar_access_enable(epf->epc, epf->funcno, VIRTIO_PCI_BAR, false);
 	if (ret != 0) {
@@ -1261,6 +1355,7 @@ static void vhost_pci_epf_unbind(struct pcie_epf_device_s *epf)
 	pcie_epc_clear_bar(epf->epc, epf->funcno, &epf->bar[VIRTIO_PCI_BAR]);
 	pcie_epf_free_space(epf, VIRTIO_PCI_BAR, data->bar_mem);
 	data->bar_mem = NULL;
+	data->bound = false;
 }
 
 static int vhost_pci_epf_init(const struct device *dev)
@@ -1271,6 +1366,7 @@ static int vhost_pci_epf_init(const struct device *dev)
 	};
 	static const struct pcie_epc_event_ops_s epf_event_ops = {
 		.core_init = vhost_pci_epf_core_init,
+		.link_down = vhost_pci_epf_link_down,
 		.bar_access = vhost_pci_epf_bar_access,
 	};
 	const struct k_work_queue_config qcfg = {.name = "vhost-pci-epf"};
@@ -1301,6 +1397,7 @@ static int vhost_pci_epf_init(const struct device *dev)
 	k_mutex_init(&data->lock);
 	k_work_init_delayable(&data->poll_work, poll_handler);
 	k_work_init(&data->core_init_work, core_init_handler);
+	k_work_init(&data->link_down_work, link_down_handler);
 	k_work_queue_init(&data->workq);
 	k_work_queue_start(&data->workq, config->workq_stack, config->workq_stack_size,
 			   config->workq_priority, &qcfg);

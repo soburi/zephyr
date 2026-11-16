@@ -35,7 +35,9 @@ config VHOST_PCI_EPF
 	  function implements the VIRTIO PCI interface, serves the register
 	  accesses of the driver, and accesses the driver buffers through the
 	  outbound address windows of the endpoint controller. It needs an
-	  endpoint controller that services BAR accesses in software.
+	  endpoint controller that services BAR accesses in software. It
+	  interrupts the host with MSI when the host has enabled it, and
+	  with INTx otherwise.
 
 config VHOST_PCI_EPF_INIT_PRIORITY
 	int "VIRTIO PCI endpoint function controller init priority"

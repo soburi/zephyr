@@ -186,6 +186,32 @@ ZTEST(pcie_epc, test_fixed_header)
 	zassert_equal(pcie_epc_write_header(dev, 1U, &header), -EINVAL);
 }
 
+ZTEST(pcie_epc, test_unsupported_operations)
+{
+	struct pcie_epf_bar_s bar = {.size = 0x1000U, .flags = PCI_BASE_ADDRESS_MEM_TYPE_32};
+	const struct device *dev = DEVICE_GET(test_epc);
+	uint32_t msi_data;
+	uint32_t msi_offset;
+
+	/* An operation the controller lacks is unsupported, a bad argument is invalid. */
+	zassert_equal(pcie_epc_set_bar(dev, 0U, &bar), -ENOTSUP);
+	zassert_equal(pcie_epc_set_bar(dev, 1U, &bar), -EINVAL);
+	zassert_equal(pcie_epc_set_bar(dev, 0U, NULL), -EINVAL);
+	pcie_epc_clear_bar(dev, 0U, NULL);
+	zassert_equal(pcie_epc_map_addr(dev, 0U, 0x1000U, 0x2000U, 0x1000U), -ENOTSUP);
+	zassert_equal(pcie_epc_map_addr(dev, 1U, 0x1000U, 0x2000U, 0x1000U), -EINVAL);
+	zassert_equal(pcie_epc_raise_irq(dev, 0U, PCIE_EPC_IRQ_MSI, 1U), -ENOTSUP);
+	zassert_equal(pcie_epc_raise_irq(dev, 1U, PCIE_EPC_IRQ_MSI, 1U), -EINVAL);
+	zassert_equal(pcie_epc_map_msi_irq(dev, 0U, 0x1000U, 1U, 4U, &msi_data, &msi_offset),
+		      -ENOTSUP);
+	zassert_equal(pcie_epc_set_msi(dev, 0U, 1U), -ENOTSUP);
+	zassert_equal(pcie_epc_set_msi(dev, 0U, 0U), -EINVAL);
+	zassert_equal(pcie_epc_get_msi(dev, 0U), -ENOTSUP);
+	zassert_equal(pcie_epc_set_msix(dev, 0U, 1U, 0, 0U), -ENOTSUP);
+	zassert_equal(pcie_epc_set_msix(dev, 0U, 0U, 0, 0U), -EINVAL);
+	zassert_equal(pcie_epc_get_msix(dev, 0U), -ENOTSUP);
+}
+
 ZTEST(pcie_epc, test_window_bitmap_bounds)
 {
 	SYS_BITARRAY_DEFINE_STATIC(bitmap, 32);

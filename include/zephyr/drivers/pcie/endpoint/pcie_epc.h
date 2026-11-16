@@ -58,7 +58,9 @@ struct pcie_epc_features_s {
 	unsigned int msix_capable : 1;
 	/** Indicate if pcie_epc_add_capability() is supported */
 	unsigned int capability_writable : 1;
-	/** Supports ordered BAR requests and level-controlled legacy interrupts */
+	/** Supports ordered BAR requests. A controller with legacy interrupts
+	 *  also controls their level with pcie_epc_set_legacy_irq().
+	 */
 	unsigned int bar_access : 1;
 	/** Indicate if the EPC device notifies the EPF driver of a host access
 	 *  to a software-serviced BAR. Without it the EPF driver polls
@@ -390,7 +392,8 @@ int pcie_epc_stop(const struct device *dev);
  * @param dev The EPC device whose link has to be started
  *
  * @retval 0 Success
- * @retval -EINVAL The EPC does not support the start operation
+ * @retval -EINVAL Invalid device
+ * @retval -ENOTSUP Starting is not supported
  */
 int pcie_epc_start(const struct device *dev);
 
@@ -407,6 +410,7 @@ int pcie_epc_start(const struct device *dev);
  *
  * @retval 0 Success
  * @retval -EINVAL Invalid argument
+ * @retval -ENOTSUP Operation is unsupported
  */
 int pcie_epc_raise_irq(const struct device *dev, uint8_t funcno,
 		       enum pcie_epc_irq_type type, uint16_t interrupt_num);
@@ -434,6 +438,7 @@ int pcie_epc_raise_irq(const struct device *dev, uint8_t funcno,
  *
  * @retval 0 Success
  * @retval -EINVAL Invalid argument
+ * @retval -ENOTSUP Operation is unsupported
  */
 int pcie_epc_map_msi_irq(const struct device *dev, uint8_t funcno,
 			 uintptr_t phys_addr, uint8_t interrupt_num,
@@ -463,6 +468,7 @@ int pcie_epc_get_msi(const struct device *dev, uint8_t funcno);
  *
  * @retval 0 Success
  * @retval -EINVAL Invalid argument
+ * @retval -ENOTSUP Operation is unsupported
  */
 int pcie_epc_set_msi(const struct device *dev, uint8_t funcno,
 		     uint8_t interrupts);
@@ -492,6 +498,7 @@ int pcie_epc_get_msix(const struct device *dev, uint8_t funcno);
  *
  * @retval 0 Success
  * @retval -EINVAL Invalid argument
+ * @retval -ENOTSUP Operation is unsupported
  */
 int pcie_epc_set_msix(const struct device *dev, uint8_t funcno,
 		      uint16_t interrupts, int barno, uint32_t offset);
@@ -522,6 +529,7 @@ void pcie_epc_unmap_addr(const struct device *dev, uint8_t funcno,
  *
  * @retval 0 Success
  * @retval -EINVAL Invalid argument
+ * @retval -ENOTSUP Operation is unsupported
  */
 int pcie_epc_map_addr(const struct device *dev, uint8_t funcno,
 		      uintptr_t phys_addr, uint64_t pci_addr, size_t size);
@@ -549,6 +557,7 @@ void pcie_epc_clear_bar(const struct device *dev, uint8_t funcno,
  *
  * @retval 0 Success
  * @retval -EINVAL Invalid argument
+ * @retval -ENOTSUP Operation is unsupported
  */
 int pcie_epc_set_bar(const struct device *dev, uint8_t funcno,
 		     struct pcie_epf_bar_s *bar);
