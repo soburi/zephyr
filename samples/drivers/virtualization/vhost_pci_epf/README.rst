@@ -152,7 +152,8 @@ Limitations
 ***********
 
 The software-serviced path supports one PCI function, split virtqueues, static read-only device
-configuration and INTx. MSI/MSI-X, host hot-unplug/reconnect, and propagation of host PCI
-function resets are not implemented. The QEMU pair must be restarted
+configuration, and INTx or, on a controller with an MSI capability the host has enabled, MSI.
+The QEMU EPC driver reports no MSI capability, so this sample uses INTx. MSI-X, host
+hot-unplug/reconnect, and propagation of host PCI function resets are not implemented. The QEMU pair must be restarted
 when changing the function's PCI identity or BAR layout. The mailbox
 provides register semantics for functional testing, not representative PCIe performance.

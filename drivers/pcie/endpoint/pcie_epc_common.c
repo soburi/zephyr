@@ -207,7 +207,7 @@ int pcie_epc_start(const struct device *dev)
 
 	epc = dev->data;
 	if (pcie_epc_api(dev)->start == NULL) {
-		return -EINVAL;
+		return -ENOTSUP;
 	}
 
 	k_mutex_lock(&epc->lock, K_FOREVER);
@@ -231,8 +231,12 @@ int pcie_epc_raise_irq(const struct device *dev, uint8_t funcno,
 	}
 
 	epc = dev->data;
-	if (pcie_epc_api(dev)->raise_irq == NULL || !pcie_epc_funcno_valid(dev, funcno)) {
+	if (!pcie_epc_funcno_valid(dev, funcno)) {
 		return -EINVAL;
+	}
+
+	if (pcie_epc_api(dev)->raise_irq == NULL) {
+		return -ENOTSUP;
 	}
 
 	k_mutex_lock(&epc->lock, K_FOREVER);
@@ -254,8 +258,12 @@ int pcie_epc_map_msi_irq(const struct device *dev, uint8_t funcno,
 	}
 
 	epc = dev->data;
-	if (!pcie_epc_funcno_valid(dev, funcno) || pcie_epc_api(dev)->map_msi_irq == NULL) {
+	if (!pcie_epc_funcno_valid(dev, funcno)) {
 		return -EINVAL;
+	}
+
+	if (pcie_epc_api(dev)->map_msi_irq == NULL) {
+		return -ENOTSUP;
 	}
 
 	k_mutex_lock(&epc->lock, K_FOREVER);
@@ -275,8 +283,12 @@ int pcie_epc_get_msi(const struct device *dev, uint8_t funcno)
 	}
 
 	epc = dev->data;
-	if (!pcie_epc_funcno_valid(dev, funcno) || pcie_epc_api(dev)->get_msi == NULL) {
+	if (!pcie_epc_funcno_valid(dev, funcno)) {
 		return -EINVAL;
+	}
+
+	if (pcie_epc_api(dev)->get_msi == NULL) {
+		return -ENOTSUP;
 	}
 
 	k_mutex_lock(&epc->lock, K_FOREVER);
@@ -301,9 +313,12 @@ int pcie_epc_set_msi(const struct device *dev, uint8_t funcno,
 	}
 
 	epc = dev->data;
-	if (!pcie_epc_funcno_valid(dev, funcno) || interrupts < 1U ||
-	    interrupts > 32U || pcie_epc_api(dev)->set_msi == NULL) {
+	if (!pcie_epc_funcno_valid(dev, funcno) || interrupts < 1U || interrupts > 32U) {
 		return -EINVAL;
+	}
+
+	if (pcie_epc_api(dev)->set_msi == NULL) {
+		return -ENOTSUP;
 	}
 
 	/* Encode the number of vectors as log2, as used by the Multiple
@@ -327,8 +342,12 @@ int pcie_epc_get_msix(const struct device *dev, uint8_t funcno)
 	}
 
 	epc = dev->data;
-	if (!pcie_epc_funcno_valid(dev, funcno) || pcie_epc_api(dev)->get_msix == NULL) {
+	if (!pcie_epc_funcno_valid(dev, funcno)) {
 		return -EINVAL;
+	}
+
+	if (pcie_epc_api(dev)->get_msix == NULL) {
+		return -ENOTSUP;
 	}
 
 	k_mutex_lock(&epc->lock, K_FOREVER);
@@ -353,9 +372,12 @@ int pcie_epc_set_msix(const struct device *dev, uint8_t funcno,
 	}
 
 	epc = dev->data;
-	if (!pcie_epc_funcno_valid(dev, funcno) || interrupts < 1U ||
-	    interrupts > 2048U || pcie_epc_api(dev)->set_msix == NULL) {
+	if (!pcie_epc_funcno_valid(dev, funcno) || interrupts < 1U || interrupts > 2048U) {
 		return -EINVAL;
+	}
+
+	if (pcie_epc_api(dev)->set_msix == NULL) {
+		return -ENOTSUP;
 	}
 
 	k_mutex_lock(&epc->lock, K_FOREVER);
@@ -394,8 +416,12 @@ int pcie_epc_map_addr(const struct device *dev, uint8_t funcno,
 	}
 
 	epc = dev->data;
-	if (!pcie_epc_funcno_valid(dev, funcno) || pcie_epc_api(dev)->map_addr == NULL) {
+	if (!pcie_epc_funcno_valid(dev, funcno)) {
 		return -EINVAL;
+	}
+
+	if (pcie_epc_api(dev)->map_addr == NULL) {
+		return -ENOTSUP;
 	}
 
 	k_mutex_lock(&epc->lock, K_FOREVER);
@@ -409,7 +435,7 @@ void pcie_epc_clear_bar(const struct device *dev, uint8_t funcno,
 {
 	struct pcie_epc_ctrl_s *epc;
 
-	if (dev == NULL) {
+	if (dev == NULL || bar == NULL) {
 		return;
 	}
 
@@ -429,21 +455,23 @@ int pcie_epc_set_bar(const struct device *dev, uint8_t funcno,
 		     struct pcie_epf_bar_s *bar)
 {
 	struct pcie_epc_ctrl_s *epc;
-	int flags = bar->flags;
 	int ret;
 
-	if (dev == NULL) {
+	if (dev == NULL || bar == NULL) {
 		return -EINVAL;
 	}
 
 	epc = dev->data;
 	if (!pcie_epc_funcno_valid(dev, funcno) ||
 	    (bar->barno == PCI_STD_NUM_BARS - 1 &&
-	     (flags & PCI_BASE_ADDRESS_MEM_TYPE_64) != 0) ||
+	     (bar->flags & PCI_BASE_ADDRESS_MEM_TYPE_64) != 0) ||
 	    (bar->size > UINT32_MAX &&
-	     (flags & PCI_BASE_ADDRESS_MEM_TYPE_64) == 0) ||
-	    pcie_epc_api(dev)->set_bar == NULL) {
+	     (bar->flags & PCI_BASE_ADDRESS_MEM_TYPE_64) == 0)) {
 		return -EINVAL;
+	}
+
+	if (pcie_epc_api(dev)->set_bar == NULL) {
+		return -ENOTSUP;
 	}
 
 	k_mutex_lock(&epc->lock, K_FOREVER);
