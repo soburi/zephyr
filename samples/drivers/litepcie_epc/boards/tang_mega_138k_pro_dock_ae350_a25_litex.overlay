@@ -4,6 +4,14 @@
  */
 
 / {
+	/*
+	 * BAR0 is backed by RAM the endpoint writes over the LiteX bus: run from
+	 * the DDR, the DLM is neither large enough nor reachable from the fabric.
+	 */
+	chosen {
+		zephyr,sram = &dram;
+	};
+
 	pcie_epc: pcie-epc@e8003000 {
 		compatible = "litex,pcie-epc";
 		reg = <0xe8003000 0x4c>, <0xe9000000 0x200000>;
@@ -12,9 +20,9 @@
 	};
 };
 
-&cpu0 {
-	riscv,isa-base = "rv32i";
-	riscv,isa-extensions = "i", "m", "a", "f", "d", "c", "zicsr", "zifencei";
+&dram {
+	reg = <0x00000000 DT_SIZE_M(256)>;
+	status = "okay";
 };
 
 &code_partition {
