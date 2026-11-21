@@ -51,3 +51,24 @@ load the ``pci_endpoint_test`` driver and run ``pcitest``:
    WRITE ( 1024 bytes):            OKAY
    # pcitest -r -s 1024
    READ ( 1024 bytes):             OKAY
+
+LitePCIe endpoint
+*****************
+
+The sample also runs on the LitePCIe endpoint controller of
+``tang_mega_138k_pro_dock/ae350_a25/litex``, with a bitstream built with
+``--with-pcie-epc`` and block RAM main memory, which places the ``pcie_epc``
+CSRs at 0xe8002800. The driver services BAR0 from the 1 KiB test register
+buffer. The configuration space is fixed in the Gowin IP, so the Linux
+``pci_endpoint_test`` driver needs the 22c2:1100 ID in its table, with the
+test registers in BAR0 and 4 KiB aligned buffers, as its ``default_data``.
+The controller only sends MSI, so the legacy interrupt test fails. The
+transfer buffers come from the controller heap, which bounds the transfer
+size.
+
+.. zephyr-app-commands::
+   :zephyr-app: samples/drivers/pcie_epf_test
+   :board: tang_mega_138k_pro_dock/ae350_a25/litex
+   :goals: build
+   :compat: ignore
+

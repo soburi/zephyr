@@ -1,0 +1,17 @@
+/*
+ * Copyright The Zephyr Project Contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/*
+ * LitePCIe EPC of a bitstream with block RAM main memory (pcie_epc CSR at 0xe8002800). The
+ * test registers live in a small memory the driver services BAR 0 from.
+ */
+/ {
+	epc0: pcie-epc@e8002800 {
+		compatible = "litex,pcie-epc";
+		reg = <0xe8002800 0x4c>, <0xe9000000 0x200000>;
+		bar0-size = <0x100000>;
+		max-functions = <1>;
+	};
+};
