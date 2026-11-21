@@ -11,11 +11,19 @@ the CSR interface v1 is not supported.
 The controller supports one function and one 32-bit, non-prefetchable BAR0
 of 1 MiB. The function either supplies a physically contiguous BAR buffer of
 that size, which the controller accesses as a bus master, or services the
-host accesses itself with :c:func:`pcie_epc_bar_access_enable`. The driver
-does not provide a DMA heap. A BAR buffer must be uncached, or the
-application must maintain cache coherence with host accesses. Configure the
-BAR before starting the controller. Stop the controller before changing or
+host accesses itself with :c:func:`pcie_epc_bar_access_enable`. A BAR buffer
+of that size must be uncached, or the application must maintain cache
+coherence with host accesses. A smaller buffer is instead serviced by a
+driver thread, which copies each host access to and from it every
+:kconfig:option:`CONFIG_PCIE_EPC_LITEPCIE_BAR_POLL_US`; the host sees it at the
+start of BAR0, writes beyond it are dropped and reads beyond it return
+zeros. Such a buffer can sit anywhere the CPU reaches. Configure the BAR
+before starting the controller. Stop the controller before changing or
 releasing the buffer.
+
+:kconfig:option:`CONFIG_PCIE_EPC_LITEPCIE_DMA_HEAP_SIZE` gives the controller a
+heap the functions allocate BAR buffers and transfer buffers from; it is
+empty by default.
 
 The outbound window lets the function access the memory of the host. It is
 made of slots, 32 slots of 64 KiB by default, each mapped on a host bus
@@ -69,3 +77,5 @@ TLP interface frequency.
 
 The sample at ``samples/drivers/litepcie_epc`` demonstrates binding a shared
 BAR function to the controller and includes a Linux host checker.
+The sample at ``samples/drivers/pcie_epf_test`` runs the PCI endpoint test
+function on the controller, for the Linux ``pci_endpoint_test`` driver.
