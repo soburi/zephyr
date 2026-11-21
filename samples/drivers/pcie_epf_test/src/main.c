@@ -10,7 +10,7 @@
 
 int main(void)
 {
-	const struct device *epc = DEVICE_DT_GET(DT_NODELABEL(qemu_epc));
+	const struct device *epc = DEVICE_DT_GET(DT_NODELABEL(epc0));
 	int ret;
 
 	if (!device_is_ready(epc)) {
