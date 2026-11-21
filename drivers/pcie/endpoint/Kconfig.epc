@@ -33,6 +33,34 @@ config PCIE_EPC_LITEPCIE
 	  memory or serviced in software, an outbound window and MSI. The
 	  configuration space is fixed in the hard IP.
 
+if PCIE_EPC_LITEPCIE
+
+config PCIE_EPC_LITEPCIE_DMA_HEAP_SIZE
+	int "DMA heap size"
+	default 0
+	help
+	  Size in bytes of the heap the endpoint functions allocate BAR
+	  backing memory and transfer buffers from. 0 leaves the controller
+	  without a heap.
+
+config PCIE_EPC_LITEPCIE_BAR_POLL_US
+	int "Polling period of a BAR backed by CPU memory, in microseconds"
+	default 100
+	help
+	  A BAR backed by memory smaller than the fixed BAR0 is serviced in
+	  software by the driver, which copies the host accesses to and from
+	  that memory. This sets how often it checks for an access.
+
+config PCIE_EPC_LITEPCIE_BAR_STACK_SIZE
+	int "Stack size of the thread servicing a BAR backed by CPU memory"
+	default 1024
+
+config PCIE_EPC_LITEPCIE_BAR_PRIORITY
+	int "Priority of the thread servicing a BAR backed by CPU memory"
+	default 5
+
+endif # PCIE_EPC_LITEPCIE
+
 config PCIE_EPC_QEMU
 	bool "QEMU PCI EPC driver"
 	default y
