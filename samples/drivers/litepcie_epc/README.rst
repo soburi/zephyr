@@ -23,7 +23,9 @@ Build
 *****
 
 The companion bitstream must enable ``--with-pcie-epc``, put DDR at address 0,
-and use the DLM for the BIOS. The supplied overlay matches the CSR allocation
+and use the DLM for the BIOS. The supplied overlay runs Zephyr from the DDR
+instead of the DLM the board uses by default, since BAR0 lives in RAM the
+endpoint writes over the LiteX bus. It also matches the CSR allocation
 of that configuration with SPI flash, JTAG and UART2 enabled. Verify
 ``pcie_epc`` against ``csr.csv`` if changing the gateware peripherals.
 
