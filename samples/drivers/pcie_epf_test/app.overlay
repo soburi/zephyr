@@ -6,7 +6,7 @@
 
 / {
 	pcie0 {
-		qemu_epc: epc {
+		epc0: epc {
 			compatible = "qemu,pci-epc";
 			max-functions = <8>;
 
