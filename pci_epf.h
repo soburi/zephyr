@@ -45,7 +45,7 @@
  * Public Types
  ****************************************************************************/
 
-/* struct pci_epf_header_s - Represents standard configuration header
+/* struct pcie_epf_header_s - Represents standard configuration header
  *
  * vendorid: Identifies device manufacturer
  * deviceid: Identifies a particular device
@@ -60,7 +60,7 @@
  * subsys_id: Id specific to vendor
  */
 
-struct pci_epf_header_s {
+struct pcie_epf_header_s {
 	uint16_t vendorid;
 	uint16_t deviceid;
 	uint8_t revid;
@@ -73,7 +73,7 @@ struct pci_epf_header_s {
 	uint16_t subsys_id;
 };
 
-/* struct pci_epf_bar_s - Represents the BAR of EPF device
+/* struct pcie_epf_bar_s - Represents the BAR of EPF device
  *
  * phys_addr: Physical address value that should be mapped to the BAR
  * addr: Virtual address pointer corresponding to the phys_addr
@@ -81,8 +81,7 @@ struct pci_epf_header_s {
  * barno: BAR number
  * flags: Flags that are set for the BAR
  */
-
-struct pci_epf_bar_s {
+struct pcie_epf_bar_s {
 	uintptr_t phys_addr;
 	void *addr;
 	size_t size;
@@ -90,12 +89,12 @@ struct pci_epf_bar_s {
 	int flags;
 };
 
-struct pci_epf_device_id_s {
+struct pcie_epf_device_id_s {
 	char name[32];
 	unsigned long driver_data;
 };
 
-/* struct pci_epf_device_s - Represents the PCI EPF device
+/* struct pcie_epf_device_s - Represents the PCI EPF device
  *
  * name: The name of the PCI EPF device
  * header: Represents standard configuration header
@@ -107,86 +106,64 @@ struct pci_epf_device_id_s {
  * driver: The EPF driver to which this EPF device is bound
  * id: Pointer to the EPF device ID
  * node: To add pci_epf as a queue of PCI endpoint functions to
- *   pci_epc_ctrl_s
- * lock: mutex to protect pci_epf_ops_s
+ *   pcie_epc_ctrl_s
+ * lock: mutex to protect pcie_epf_ops_s
  * is_bound: Indicates if bind notification to function driver has been
  *   invoked
  * event_ops: Callbacks for capturing the EPC events
  * priv: The private data
  */
 
-struct pci_epf_device_s {
+struct pcie_epf_device_s {
 	const char *name;
 	const char *epc_name;
-	struct pci_epf_header_s *header;
-	struct pci_epf_bar_s bar[PCI_STD_NUM_BARS];
+	struct pcie_epf_header_s *header;
+	struct pcie_epf_bar_s bar[PCI_STD_NUM_BARS];
 	uint8_t msi_interrupts;
 	uint16_t msix_interrupts;
 	uint8_t funcno;
 
-	struct pci_epc_ctrl_s *epc;
-	struct pci_epf_driver_s *driver;
-	const struct pci_epf_device_id_s *id;
+	struct pcie_epc_ctrl_s *epc;
+	struct pcie_epf_driver_s *driver;
+	const struct pcie_epf_device_id_s *id;
 	dq_entry_t node;
 	dq_entry_t epc_node;
 
-	/* Mutex to protect against concurrent access of pci_epf_ops_s */
+	/* Mutex to protect against concurrent access of pcie_epf_ops_s */
 
 	mutex_t lock;
 	bool is_bound;
-	const struct pci_epc_event_ops_s *event_ops;
+	const struct pcie_epc_event_ops_s *event_ops;
 	void *priv;
 };
 
-/* struct pci_epf_ops_s - Set of function pointers for performing EPF
+/* struct pcie_epf_ops_s - Set of function pointers for performing EPF
  *   operations
  *
  * bind: Ops to perform when a EPC device has been bound to EPF device
  * unbind: Ops to perform when a binding has been lost between a EPC device
  *   and EPF device
  */
-
-struct pci_epf_ops_s {
-	int (*bind)(struct pci_epf_device_s *epf);
-	void (*unbind)(struct pci_epf_device_s *epf);
+struct pcie_epf_ops_s {
+	int (*bind)(struct pcie_epf_device_s *epf);
+	void (*unbind)(struct pcie_epf_device_s *epf);
 };
 
-/* struct pci_epc_event_ops_s - Callbacks for capturing the EPC events
+/* struct pcie_epc_event_ops_s - Callbacks for capturing the EPC events
  *
  * core_init: Callback for the EPC initialization complete event
  * link_up: Callback for the EPC link up event
  * link_down: Callback for the EPC link down event
  * bme: Callback for the EPC BME (Bus Master Enable) event
  */
-
-struct pci_epc_event_ops_s {
-	int (*core_init)(struct pci_epf_device_s *epf);
-	int (*link_up)(struct pci_epf_device_s *epf);
-	int (*link_down)(struct pci_epf_device_s *epf);
-	int (*bme)(struct pci_epf_device_s *epf);
+struct pcie_epc_event_ops_s {
+	int (*core_init)(struct pcie_epf_device_s *epf);
+	int (*link_up)(struct pcie_epf_device_s *epf);
+	int (*link_down)(struct pcie_epf_device_s *epf);
+	int (*bme)(struct pcie_epf_device_s *epf);
 };
 
-/* struct pci_epf_driver_s - Represents the PCI EPF driver
- *
- * probe: Ops to perform when a new EPF device has been bound to the EPF
- *    driver
- * remove: Ops to perform when the binding between the EPF device and EPF
- *    driver is broken
- * node: EPF driver queue node
- * ops: Set of function pointers for performing EPF operations
- * id_table: Identifies EPF devices for probing
- */
-
-struct pci_epf_driver_s {
-	int (*probe)(struct pci_epf_device_s *epf);
-	void (*remove)(struct pci_epf_device_s *epf);
-
-	dq_entry_t node;
-	const struct pci_epf_ops_s *ops;
-	const struct pci_epf_device_id_s *id_table;
-};
-
-/* struct pci_epf_msix_tbl_s - Represents the MSIX table entry structure
+/* struct pcie_epf_msix_tbl_s - Represents the MSIX table entry structure
  *
  * msg_addr: Writes to this address will trigger MSIX interrupt in host
  * msg_data: Data that should be written to msg_addr to trigger MSIX
@@ -195,88 +172,13 @@ struct pci_epf_driver_s {
  *   message using this MSIX table entry
  */
 
-struct pci_epf_msix_tbl_s {
+struct pcie_epf_msix_tbl_s {
 	uint64_t msg_addr;
 	uint32_t msg_data;
 	uint32_t vector_ctrl;
 };
 
-/****************************************************************************
- * Name: pci_epf_device_register
- *
- * Description:
- *   This function is used to create a new PCI EPF device.
- *
- *   Invoke to create a new PCI EPF device by providing the name of the
- * function device.
- *
- * Input Parameters:
- *   epf - The name of the PCI EPF device be used to bind the EPF device to
- * a EPF driver
- *
- * Returned Value:
- *    Return >= 0 if success, < 0 if failed
- *
- ****************************************************************************/
-
-int pci_epf_device_register(struct pci_epf_device_s *epf);
-
-/****************************************************************************
- * Name: pci_epf_device_unregister
- *
- * Description:
- *   This function is used to unregister a PCI EPF device.
- *
- *   Invoke to unregister the PCI EPF device.
- *
- * Input Parameters:
- *   epf - PCI EPF device
- *
- * Returned Value:
- *    Return >= 0 if success, < 0 if failed
- *
- ****************************************************************************/
-
-int pci_epf_device_unregister(struct pci_epf_device_s *epf);
-
-/****************************************************************************
- * Name: pci_epf_register_driver
- *
- * Description:
- *   This function is used to register a new PCI EPF driver.
- *
- * Input Parameters:
- *   drv - EPF driver
- *
- * Returned Value:
- *    Return >= 0 if success, < 0 if failed
- *
- ****************************************************************************/
-
-int pci_epf_register_driver(struct pci_epf_driver_s *drv);
-
-/****************************************************************************
- * Name: pci_epf_unregister_driver
- *
- * Description:
- *   This function is used to unregister the PCI EPF driver.
- *
- *   Invoke to unregister the PCI EPF driver.
- *
- * Input Parameters:
- *   drv - The PCI EPF driver that has to be unregistered
- *
- * Returned Value:
- *    Return >= 0 if success, < 0 if failed
- *
- ****************************************************************************/
-
-int pci_epf_unregister_driver(struct pci_epf_driver_s *drv);
-
-/****************************************************************************
- * Name: pci_epf_alloc_space
- *
- * Description:
+/**
  *   This function is used to allocate memory for the PCI EPF register
  * space.
  *
@@ -288,17 +190,11 @@ int pci_epf_unregister_driver(struct pci_epf_driver_s *drv);
  *   size    - The size of the memory that has to be allocated
  *   align   - Alignment size for the allocation region
  *
- * Returned Value:
- *   Return space address malloced if success, otherwise NULL
- *
- ****************************************************************************/
+ * @return space address malloced if success, otherwise NULL
+ */
+void *pcie_epf_alloc_space(struct pcie_epf_device_s *epf, int barno, size_t size, size_t align);
 
-void *pci_epf_alloc_space(FAR struct pci_epf_device_s *epf, int barno, size_t size, size_t align);
-
-/****************************************************************************
- * Name: pci_epf_free_space
- *
- * Description:
+/**
  *   Free the allocated PCI EPF register space
  *
  *   Invoke to free the allocated PCI EPF register space.
@@ -307,12 +203,7 @@ void *pci_epf_alloc_space(FAR struct pci_epf_device_s *epf, int barno, size_t si
  *   epf    - The EPF device from whom to free the memory
  *   barno  - The BAR number corresponding to the register space
  *   addr   - The virtual address of the PCI EPF register space
- *
- * Returned Value:
- *   None
- *
- ****************************************************************************/
-
-void pci_epf_free_space(struct pci_epf_device_s *epf, int barno, void *addr);
+ */
+void pcie_epf_free_space(struct pcie_epf_device_s *epf, int barno, void *addr);
 
 #endif /* __INCLUDE_NUTTX_PCI_PCI_EPF_H */
