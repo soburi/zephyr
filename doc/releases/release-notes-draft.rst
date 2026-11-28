@@ -207,6 +207,9 @@ Other notable changes
     interrupts use the interrupt stack, which fixes return address corruption by a nested IRQ
     (:github:`122601`).
 
+  * Zephyr can boot directly as a 64-bit Xen PVH guest with a paravirtual console.
+    See :zephyr:board:`xenvm_x86_64` for the guest configuration.
+
 * Bluetooth
 
   * :kconfig:option:`CONFIG_BT_PRIVACY` can now be enabled in Broadcaster- and Observer-only builds,
