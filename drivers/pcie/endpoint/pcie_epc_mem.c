@@ -14,8 +14,7 @@
 
 LOG_MODULE_DECLARE(pcie_epc, CONFIG_PCIE_EPC_LOG_LEVEL);
 
-static struct pcie_epc_mem_s *pcie_epc_mem_find(const struct device *dev,
-						uintptr_t phys_addr)
+static struct pcie_epc_mem_s *pcie_epc_mem_find(const struct device *dev, uintptr_t phys_addr)
 {
 	struct pcie_epc_ctrl_s *epc = dev->data;
 	unsigned int i;
@@ -93,8 +92,7 @@ void pcie_epc_mem_exit(const struct device *dev)
 	epc->num_windows = 0;
 }
 
-void *pcie_epc_mem_alloc_addr(const struct device *dev, uintptr_t *phys,
-			      size_t size)
+void *pcie_epc_mem_alloc_addr(const struct device *dev, uintptr_t *phys, size_t size)
 {
 	struct pcie_epc_ctrl_s *epc = dev->data;
 	unsigned int i;
@@ -106,16 +104,14 @@ void *pcie_epc_mem_alloc_addr(const struct device *dev, uintptr_t *phys,
 
 		if (sys_bitarray_alloc(mem->bitmap, pages, &pageno) == 0) {
 			*phys = mem->phys_base + pageno * mem->page_size;
-			return (uint8_t *)mem->virt_base +
-			       pageno * mem->page_size;
+			return (uint8_t *)mem->virt_base + pageno * mem->page_size;
 		}
 	}
 
 	return NULL;
 }
 
-void pcie_epc_mem_free_addr(const struct device *dev, uintptr_t phys_addr,
-			    size_t size)
+void pcie_epc_mem_free_addr(const struct device *dev, uintptr_t phys_addr, size_t size)
 {
 	struct pcie_epc_mem_s *mem;
 	size_t pageno;
