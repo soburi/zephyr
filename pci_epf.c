@@ -39,25 +39,25 @@
  * Private Data
  ****************************************************************************/
 
-static DEFINE_PER_CPU_BSS_BMP(dq_queue_t, g_pci_epf_device_queue);
-#define g_pci_epf_device_queue this_cpu_var_bmp(g_pci_epf_device_queue)
+static DEFINE_PER_CPU_BSS_BMP(dq_queue_t, g_pcie_epf_device_queue);
+#define g_pcie_epf_device_queue this_cpu_var_bmp(g_pcie_epf_device_queue)
 
-static DEFINE_PER_CPU_BSS_BMP(dq_queue_t, g_pci_epf_driver_queue);
-#define g_pci_epf_driver_queue this_cpu_var_bmp(g_pci_epf_driver_queue)
+static DEFINE_PER_CPU_BSS_BMP(dq_queue_t, g_pcie_epf_driver_queue);
+#define g_pcie_epf_driver_queue this_cpu_var_bmp(g_pcie_epf_driver_queue)
 
-static DEFINE_PER_CPU_BMP(mutex_t, g_pci_epf_lock) = NXMUTEX_INITIALIZER;
-#define g_pci_epf_lock this_cpu_var_bmp(g_pci_epf_lock)
+static DEFINE_PER_CPU_BMP(mutex_t, g_pcie_epf_lock) = NXMUTEX_INITIALIZER;
+#define g_pcie_epf_lock this_cpu_var_bmp(g_pcie_epf_lock)
 
 /****************************************************************************
  * Private Functions
  ****************************************************************************/
 
 /****************************************************************************
- * Name: pci_epf_match_id
+ * Name: pcie_epf_match_id
  ****************************************************************************/
 
-static const struct pci_epf_device_id_s *pci_epf_match_id(const struct pci_epf_device_s *dev,
-							  const struct pci_epf_device_id_s *id)
+static const struct pcie_epf_device_id_s *pcie_epf_match_id(const struct pcie_epf_device_s *dev,
+							  const struct pcie_epf_device_id_s *id)
 {
 	while (id->name[0]) {
 		if (strcmp(dev->name, id->name) == 0) {
@@ -71,21 +71,21 @@ static const struct pci_epf_device_id_s *pci_epf_match_id(const struct pci_epf_d
 }
 
 /****************************************************************************
- * Name: pci_epf_match_device
+ * Name: pcie_epf_match_device
  ****************************************************************************/
 
-static const struct pci_epf_device_id_s *pci_epf_match_device(struct pci_epf_device_s *dev,
-							      struct pci_epf_driver_s *drv)
+static const struct pcie_epf_device_id_s *pcie_epf_match_device(struct pcie_epf_device_s *dev,
+							      struct pcie_epf_driver_s *drv)
 {
 	if (drv->id_table) {
-		return pci_epf_match_id(dev, drv->id_table);
+		return pcie_epf_match_id(dev, drv->id_table);
 	} else {
 		return NULL;
 	}
 }
 
 /****************************************************************************
- * Name: pci_epf_unbind
+ * Name: pcie_epf_unbind
  *
  * Description:
  *   Notify the function driver that the binding between the EPF device and
@@ -102,10 +102,10 @@ static const struct pci_epf_device_id_s *pci_epf_match_device(struct pci_epf_dev
  *
  ****************************************************************************/
 
-static void pci_epf_unbind(struct pci_epf_device_s *epf)
+static void pcie_epf_unbind(struct pcie_epf_device_s *epf)
 {
 	if (epf->driver == NULL || epf->driver->ops->unbind == NULL) {
-		pcierr("Invalid epf parameter, unbind failed!\n");
+		LOG_ERR("Invalid epf parameter, unbind failed!\n");
 		return;
 	}
 
@@ -119,7 +119,7 @@ static void pci_epf_unbind(struct pci_epf_device_s *epf)
 }
 
 /****************************************************************************
- * Name: pci_epf_bind
+ * Name: pcie_epf_bind
  *
  * Description:
  *   Notify the function driver that the EPF device has been bound to a EPC
@@ -136,12 +136,12 @@ static void pci_epf_unbind(struct pci_epf_device_s *epf)
  *
  ****************************************************************************/
 
-static int pci_epf_bind(struct pci_epf_device_s *epf)
+static int pcie_epf_bind(struct pcie_epf_device_s *epf)
 {
 	int ret;
 
 	if (epf->driver == NULL || epf->driver->ops->bind == NULL) {
-		pcierr("Invalid epf parameter, bind failed!\n");
+		LOG_ERR("Invalid epf parameter, bind failed!\n");
 		return -EINVAL;
 	}
 
@@ -155,31 +155,9 @@ static int pci_epf_bind(struct pci_epf_device_s *epf)
 	return ret;
 }
 
-/****************************************************************************
- * Public Functions
- ****************************************************************************/
-
-/****************************************************************************
- * Name: pci_epf_free_space
- *
- * Description:
- *   Free the allocated PCI EPF register space
- *
- *   Invoke to free the allocated PCI EPF register space.
- *
- * Input Parameters:
- *   epf    - The EPF device from whom to free the memory
- *   barno  - The BAR number corresponding to the register space
- *   addr   - The virtual address of the PCI EPF register space
- *
- * Returned Value:
- *   None
- *
- ****************************************************************************/
-
-void pci_epf_free_space(struct pci_epf_device_s *epf, int barno, void *addr)
+void pcie_epf_free_space(struct pcie_epf_device_s *epf, int barno, void *addr)
 {
-	struct pci_epf_bar_s *bar;
+	struct pcie_epf_bar_s *bar;
 
 	if (addr == NULL || barno >= PCI_STD_NUM_BARS) {
 		return;
@@ -196,29 +174,9 @@ void pci_epf_free_space(struct pci_epf_device_s *epf, int barno, void *addr)
 	bar[barno].flags = 0;
 }
 
-/****************************************************************************
- * Name: pci_epf_alloc_space
- *
- * Description:
- *   This function is used to allocate memory for the PCI EPF register
- * space.
- *
- *   Invoke to allocate memory for the PCI EPF register space.
- *
- * Input Parameters:
- *   epf     - The EPF device to whom allocate the memory
- *   barno   - The BAR number corresponding to the allocated register space
- *   size    - The size of the memory that has to be allocated
- *   align   - Alignment size for the allocation region
- *
- * Returned Value:
- *  Return space address malloced if success, otherwise NULL
- *
- ****************************************************************************/
-
-void *pci_epf_alloc_space(FAR struct pci_epf_device_s *epf, int barno, size_t size, size_t align)
+void *pcie_epf_alloc_space(struct pcie_epf_device_s *epf, int barno, size_t size, size_t align)
 {
-	struct pci_epf_bar_s *bar;
+	struct pcie_epf_bar_s *bar;
 	void *space;
 	uintptr_t phys_addr;
 
@@ -238,9 +196,9 @@ void *pci_epf_alloc_space(FAR struct pci_epf_device_s *epf, int barno, size_t si
 
 	bar = epf->bar;
 
-	space = pci_epc_dma_memalign(epf->epc, align, size);
+	space = pcie_epc_dma_memalign(epf->epc, align, size);
 	if (space == NULL) {
-		pcierr("Failed to allocate mem space\n");
+		LOG_ERR("Failed to allocate mem space");
 		return NULL;
 	}
 
@@ -254,235 +212,4 @@ void *pci_epf_alloc_space(FAR struct pci_epf_device_s *epf, int barno, size_t si
 		(size > UINT32_MAX) ? PCI_BASE_ADDRESS_MEM_TYPE_64 : PCI_BASE_ADDRESS_MEM_TYPE_32;
 
 	return space;
-}
-
-/****************************************************************************
- * Name: pci_epf_device_register
- *
- * Description:
- *   This function is used to create a new PCI EPF device.
- *
- *   Invoke to create a new PCI EPF device by providing the name of the
- * function device.
- *
- * Input Parameters:
- *   epf - The name of the PCI EPF device be used to bind the EPF device to
- * a EPF driver
- *
- * Returned Value:
- *    Return >= 0 if success, < 0 if failed
- *
- ****************************************************************************/
-
-int pci_epf_device_register(struct pci_epf_device_s *epf)
-{
-	struct pci_epf_driver_s *drv;
-	struct pci_epc_ctrl_s *epc;
-	int ret;
-
-	DEBUGASSERT(epf != NULL && epf->name != NULL);
-
-	ret = nxmutex_lock(&g_pci_epf_lock);
-	if (ret < 0) {
-		return ret;
-	}
-
-	dq_addlast(&epf->node, &g_pci_epf_device_queue);
-
-	dq_for_every_entry(&g_pci_epf_driver_queue, drv, struct pci_epf_driver_s, node)
-	{
-		epf->id = pci_epf_match_device(epf, drv);
-		if (epf->id == NULL) {
-			continue;
-		}
-
-		/* Find the specify EPC by epc_name in epf structure */
-
-		epc = pci_get_epc(epf->epc_name);
-		if (epc == NULL) {
-			ret = -ENODEV;
-			break;
-		}
-
-		ret = drv->probe(epf);
-		if (ret < 0) {
-			continue;
-		}
-
-		epf->driver = drv;
-
-		/* Added the epc to epf */
-
-		pci_epc_add_epf(epc, epf);
-
-		/* Notify the function driver */
-
-		pci_epf_bind(epf);
-		break;
-	}
-
-	nxmutex_unlock(&g_pci_epf_lock);
-	return ret;
-}
-
-/****************************************************************************
- * Name: pci_epf_device_unregister
- *
- * Description:
- *   This function is used to unregister a PCI EPF device.
- *
- *   Invoke to unregister the PCI EPF device.
- *
- * Input Parameters:
- *   epf - The PCI EPF driver that has to be unregistered device
- *
- * Returned Value:
- *    Return >= 0 if success, < 0 if failed
- *
- ****************************************************************************/
-
-int pci_epf_device_unregister(struct pci_epf_device_s *epf)
-{
-	struct pci_epc_ctrl_s *epc;
-	int ret;
-
-	ret = nxmutex_lock(&g_pci_epf_lock);
-	if (ret < 0) {
-		return ret;
-	}
-
-	pci_epf_unbind(epf);
-	epc = pci_get_epc(epf->epc_name);
-	if (epc) {
-		pci_epc_remove_epf(epc, epf);
-	}
-
-	if (epf->driver && epf->driver->remove) {
-		epf->driver->remove(epf);
-	}
-
-	epf->driver = NULL;
-	dq_rem(&epf->node, &g_pci_epf_device_queue);
-
-	nxmutex_unlock(&g_pci_epf_lock);
-	return ret;
-}
-
-/****************************************************************************
- * Name: pci_epf_register_driver
- *
- * Description:
- *   This function is used to register a new PCI EPF driver.
- *
- * Input Parameters:
- *   drv - EPF driver
- *
- * Returned Value:
- *   Return >= 0 if success, < 0 if failed
- *
- ****************************************************************************/
-
-int pci_epf_register_driver(struct pci_epf_driver_s *drv)
-{
-	struct pci_epf_device_s *epf;
-	struct pci_epc_ctrl_s *epc;
-	int ret;
-
-	if (drv == NULL || drv->ops == NULL || drv->ops->bind == NULL || drv->id_table == NULL) {
-		return -EINVAL;
-	}
-
-	ret = nxmutex_lock(&g_pci_epf_lock);
-	if (ret < 0) {
-		return ret;
-	}
-
-	/* Add the driver to the pci epf driver list */
-
-	dq_addlast(&drv->node, &g_pci_epf_driver_queue);
-
-	dq_for_every_entry(&g_pci_epf_device_queue, epf, struct pci_epf_device_s, node)
-	{
-		if (epf->driver != NULL) {
-			continue;
-		}
-
-		/* 1. Match epf device and epf driver.
-		 * 2. Get the epc by name.
-		 * 3. Add epc into epf.
-		 * 4. Notify the epf driver be bond.
-		 */
-
-		epf->id = pci_epf_match_device(epf, drv);
-		if (epf->id == NULL) {
-			continue;
-		}
-
-		epc = pci_get_epc(epf->epc_name);
-		if (epc == NULL) {
-			ret = -ENODEV;
-			break;
-		}
-
-		ret = drv->probe(epf);
-		if (ret < 0) {
-			continue;
-		}
-
-		epf->driver = drv;
-
-		/* Added the epc to epf */
-
-		pci_epc_add_epf(epc, epf);
-
-		/* Notify the function driver */
-
-		pci_epf_bind(epf);
-	}
-
-	nxmutex_unlock(&g_pci_epf_lock);
-	return ret;
-}
-
-/****************************************************************************
- * Name: pci_epf_unregister_driver
- *
- * Description:
- *   This function is used to unregister the PCI EPF driver.
- *
- *   Invoke to unregister the PCI EPF driver.
- *
- * Input Parameters:
- *   drv - The PCI EPF driver that has to be unregistered
- *
- * Returned Value:
- *    Return >= 0 if success, < 0 if failed
- *
- ****************************************************************************/
-
-int pci_epf_unregister_driver(struct pci_epf_driver_s *drv)
-{
-	struct pci_epf_device_s *epf;
-	int ret;
-
-	DEBUGASSERT(drv != NULL && drv->remove != NULL);
-
-	ret = nxmutex_lock(&g_pci_epf_lock);
-	if (ret < 0) {
-		return ret;
-	}
-
-	dq_for_every_entry(&g_pci_epf_device_queue, epf, struct pci_epf_device_s, node)
-	{
-		if (epf->driver == drv) {
-			pci_epf_unbind(epf);
-			drv->remove(epf);
-			epf->driver = NULL;
-		}
-	}
-
-	dq_rem(&drv->node, &g_pci_epf_driver_queue);
-
-	nxmutex_unlock(&g_pci_epf_lock);
-	return ret;
 }
