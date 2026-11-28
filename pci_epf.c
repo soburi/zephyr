@@ -56,32 +56,32 @@ static DEFINE_PER_CPU_BMP(mutex_t, g_pci_epf_lock) = NXMUTEX_INITIALIZER;
  * Name: pci_epf_match_id
  ****************************************************************************/
 
-static const struct pci_epf_device_id_s *
-pci_epf_match_id(const struct pci_epf_device_s *dev,
-                 const struct pci_epf_device_id_s *id) {
-  while (id->name[0]) {
-    if (strcmp(dev->name, id->name) == 0) {
-      return id;
-    }
+static const struct pci_epf_device_id_s *pci_epf_match_id(const struct pci_epf_device_s *dev,
+							  const struct pci_epf_device_id_s *id)
+{
+	while (id->name[0]) {
+		if (strcmp(dev->name, id->name) == 0) {
+			return id;
+		}
 
-    id++;
-  }
+		id++;
+	}
 
-  return NULL;
+	return NULL;
 }
 
 /****************************************************************************
  * Name: pci_epf_match_device
  ****************************************************************************/
 
-static const struct pci_epf_device_id_s *
-pci_epf_match_device(struct pci_epf_device_s *dev,
-                     struct pci_epf_driver_s *drv) {
-  if (drv->id_table) {
-    return pci_epf_match_id(dev, drv->id_table);
-  } else {
-    return NULL;
-  }
+static const struct pci_epf_device_id_s *pci_epf_match_device(struct pci_epf_device_s *dev,
+							      struct pci_epf_driver_s *drv)
+{
+	if (drv->id_table) {
+		return pci_epf_match_id(dev, drv->id_table);
+	} else {
+		return NULL;
+	}
 }
 
 /****************************************************************************
@@ -102,19 +102,20 @@ pci_epf_match_device(struct pci_epf_device_s *dev,
  *
  ****************************************************************************/
 
-static void pci_epf_unbind(struct pci_epf_device_s *epf) {
-  if (epf->driver == NULL || epf->driver->ops->unbind == NULL) {
-    pcierr("Invalid epf parameter, unbind failed!\n");
-    return;
-  }
+static void pci_epf_unbind(struct pci_epf_device_s *epf)
+{
+	if (epf->driver == NULL || epf->driver->ops->unbind == NULL) {
+		pcierr("Invalid epf parameter, unbind failed!\n");
+		return;
+	}
 
-  nxmutex_lock(&epf->lock);
-  if (epf->is_bound) {
-    epf->driver->ops->unbind(epf);
-    epf->is_bound = false;
-  }
+	nxmutex_lock(&epf->lock);
+	if (epf->is_bound) {
+		epf->driver->ops->unbind(epf);
+		epf->is_bound = false;
+	}
 
-  nxmutex_unlock(&epf->lock);
+	nxmutex_unlock(&epf->lock);
 }
 
 /****************************************************************************
@@ -135,22 +136,23 @@ static void pci_epf_unbind(struct pci_epf_device_s *epf) {
  *
  ****************************************************************************/
 
-static int pci_epf_bind(struct pci_epf_device_s *epf) {
-  int ret;
+static int pci_epf_bind(struct pci_epf_device_s *epf)
+{
+	int ret;
 
-  if (epf->driver == NULL || epf->driver->ops->bind == NULL) {
-    pcierr("Invalid epf parameter, bind failed!\n");
-    return -EINVAL;
-  }
+	if (epf->driver == NULL || epf->driver->ops->bind == NULL) {
+		pcierr("Invalid epf parameter, bind failed!\n");
+		return -EINVAL;
+	}
 
-  nxmutex_lock(&epf->lock);
-  ret = epf->driver->ops->bind(epf);
-  if (ret >= 0) {
-    epf->is_bound = true;
-  }
+	nxmutex_lock(&epf->lock);
+	ret = epf->driver->ops->bind(epf);
+	if (ret >= 0) {
+		epf->is_bound = true;
+	}
 
-  nxmutex_unlock(&epf->lock);
-  return ret;
+	nxmutex_unlock(&epf->lock);
+	return ret;
 }
 
 /****************************************************************************
@@ -175,23 +177,23 @@ static int pci_epf_bind(struct pci_epf_device_s *epf) {
  *
  ****************************************************************************/
 
-void pci_epf_free_space(struct pci_epf_device_s *epf, int barno,
-                        void *addr) {
-  struct pci_epf_bar_s *bar;
+void pci_epf_free_space(struct pci_epf_device_s *epf, int barno, void *addr)
+{
+	struct pci_epf_bar_s *bar;
 
-  if (addr == NULL || barno >= PCI_STD_NUM_BARS) {
-    return;
-  }
+	if (addr == NULL || barno >= PCI_STD_NUM_BARS) {
+		return;
+	}
 
-  bar = epf->bar;
+	bar = epf->bar;
 
-  kmm_free(addr);
+	kmm_free(addr);
 
-  bar[barno].phys_addr = 0;
-  bar[barno].addr = NULL;
-  bar[barno].size = 0;
-  bar[barno].barno = 0;
-  bar[barno].flags = 0;
+	bar[barno].phys_addr = 0;
+	bar[barno].addr = NULL;
+	bar[barno].size = 0;
+	bar[barno].barno = 0;
+	bar[barno].flags = 0;
 }
 
 /****************************************************************************
@@ -214,44 +216,44 @@ void pci_epf_free_space(struct pci_epf_device_s *epf, int barno,
  *
  ****************************************************************************/
 
-void *pci_epf_alloc_space(FAR struct pci_epf_device_s *epf, int barno,
-                              size_t size, size_t align) {
-  struct pci_epf_bar_s *bar;
-  void *space;
-  uintptr_t phys_addr;
+void *pci_epf_alloc_space(FAR struct pci_epf_device_s *epf, int barno, size_t size, size_t align)
+{
+	struct pci_epf_bar_s *bar;
+	void *space;
+	uintptr_t phys_addr;
 
-  if (epf == NULL || barno >= PCI_STD_NUM_BARS) {
-    return NULL;
-  }
+	if (epf == NULL || barno >= PCI_STD_NUM_BARS) {
+		return NULL;
+	}
 
-  if (size < 128) {
-    size = 128;
-  }
+	if (size < 128) {
+		size = 128;
+	}
 
-  if (align) {
-    size = ALIGN_UP(size, align);
-  } else {
-    size = roundup_pow_of_two(size);
-  }
+	if (align) {
+		size = ALIGN_UP(size, align);
+	} else {
+		size = roundup_pow_of_two(size);
+	}
 
-  bar = epf->bar;
+	bar = epf->bar;
 
-  space = pci_epc_dma_memalign(epf->epc, align, size);
-  if (space == NULL) {
-    pcierr("Failed to allocate mem space\n");
-    return NULL;
-  }
+	space = pci_epc_dma_memalign(epf->epc, align, size);
+	if (space == NULL) {
+		pcierr("Failed to allocate mem space\n");
+		return NULL;
+	}
 
-  phys_addr = up_addrenv_va_to_pa(space);
+	phys_addr = up_addrenv_va_to_pa(space);
 
-  bar[barno].phys_addr = phys_addr;
-  bar[barno].addr = space;
-  bar[barno].size = size;
-  bar[barno].barno = barno;
-  bar[barno].flags |= (size > UINT32_MAX) ? PCI_BASE_ADDRESS_MEM_TYPE_64
-                                          : PCI_BASE_ADDRESS_MEM_TYPE_32;
+	bar[barno].phys_addr = phys_addr;
+	bar[barno].addr = space;
+	bar[barno].size = size;
+	bar[barno].barno = barno;
+	bar[barno].flags |=
+		(size > UINT32_MAX) ? PCI_BASE_ADDRESS_MEM_TYPE_64 : PCI_BASE_ADDRESS_MEM_TYPE_32;
 
-  return space;
+	return space;
 }
 
 /****************************************************************************
@@ -272,54 +274,55 @@ void *pci_epf_alloc_space(FAR struct pci_epf_device_s *epf, int barno,
  *
  ****************************************************************************/
 
-int pci_epf_device_register(struct pci_epf_device_s *epf) {
-  struct pci_epf_driver_s *drv;
-  struct pci_epc_ctrl_s *epc;
-  int ret;
+int pci_epf_device_register(struct pci_epf_device_s *epf)
+{
+	struct pci_epf_driver_s *drv;
+	struct pci_epc_ctrl_s *epc;
+	int ret;
 
-  DEBUGASSERT(epf != NULL && epf->name != NULL);
+	DEBUGASSERT(epf != NULL && epf->name != NULL);
 
-  ret = nxmutex_lock(&g_pci_epf_lock);
-  if (ret < 0) {
-    return ret;
-  }
+	ret = nxmutex_lock(&g_pci_epf_lock);
+	if (ret < 0) {
+		return ret;
+	}
 
-  dq_addlast(&epf->node, &g_pci_epf_device_queue);
+	dq_addlast(&epf->node, &g_pci_epf_device_queue);
 
-  dq_for_every_entry(&g_pci_epf_driver_queue, drv, struct pci_epf_driver_s,
-                     node) {
-    epf->id = pci_epf_match_device(epf, drv);
-    if (epf->id == NULL) {
-      continue;
-    }
+	dq_for_every_entry(&g_pci_epf_driver_queue, drv, struct pci_epf_driver_s, node)
+	{
+		epf->id = pci_epf_match_device(epf, drv);
+		if (epf->id == NULL) {
+			continue;
+		}
 
-    /* Find the specify EPC by epc_name in epf structure */
+		/* Find the specify EPC by epc_name in epf structure */
 
-    epc = pci_get_epc(epf->epc_name);
-    if (epc == NULL) {
-      ret = -ENODEV;
-      break;
-    }
+		epc = pci_get_epc(epf->epc_name);
+		if (epc == NULL) {
+			ret = -ENODEV;
+			break;
+		}
 
-    ret = drv->probe(epf);
-    if (ret < 0) {
-      continue;
-    }
+		ret = drv->probe(epf);
+		if (ret < 0) {
+			continue;
+		}
 
-    epf->driver = drv;
+		epf->driver = drv;
 
-    /* Added the epc to epf */
+		/* Added the epc to epf */
 
-    pci_epc_add_epf(epc, epf);
+		pci_epc_add_epf(epc, epf);
 
-    /* Notify the function driver */
+		/* Notify the function driver */
 
-    pci_epf_bind(epf);
-    break;
-  }
+		pci_epf_bind(epf);
+		break;
+	}
 
-  nxmutex_unlock(&g_pci_epf_lock);
-  return ret;
+	nxmutex_unlock(&g_pci_epf_lock);
+	return ret;
 }
 
 /****************************************************************************
@@ -338,30 +341,31 @@ int pci_epf_device_register(struct pci_epf_device_s *epf) {
  *
  ****************************************************************************/
 
-int pci_epf_device_unregister(struct pci_epf_device_s *epf) {
-  struct pci_epc_ctrl_s *epc;
-  int ret;
+int pci_epf_device_unregister(struct pci_epf_device_s *epf)
+{
+	struct pci_epc_ctrl_s *epc;
+	int ret;
 
-  ret = nxmutex_lock(&g_pci_epf_lock);
-  if (ret < 0) {
-    return ret;
-  }
+	ret = nxmutex_lock(&g_pci_epf_lock);
+	if (ret < 0) {
+		return ret;
+	}
 
-  pci_epf_unbind(epf);
-  epc = pci_get_epc(epf->epc_name);
-  if (epc) {
-    pci_epc_remove_epf(epc, epf);
-  }
+	pci_epf_unbind(epf);
+	epc = pci_get_epc(epf->epc_name);
+	if (epc) {
+		pci_epc_remove_epf(epc, epf);
+	}
 
-  if (epf->driver && epf->driver->remove) {
-    epf->driver->remove(epf);
-  }
+	if (epf->driver && epf->driver->remove) {
+		epf->driver->remove(epf);
+	}
 
-  epf->driver = NULL;
-  dq_rem(&epf->node, &g_pci_epf_device_queue);
+	epf->driver = NULL;
+	dq_rem(&epf->node, &g_pci_epf_device_queue);
 
-  nxmutex_unlock(&g_pci_epf_lock);
-  return ret;
+	nxmutex_unlock(&g_pci_epf_lock);
+	return ret;
 }
 
 /****************************************************************************
@@ -378,66 +382,66 @@ int pci_epf_device_unregister(struct pci_epf_device_s *epf) {
  *
  ****************************************************************************/
 
-int pci_epf_register_driver(struct pci_epf_driver_s *drv) {
-  struct pci_epf_device_s *epf;
-  struct pci_epc_ctrl_s *epc;
-  int ret;
+int pci_epf_register_driver(struct pci_epf_driver_s *drv)
+{
+	struct pci_epf_device_s *epf;
+	struct pci_epc_ctrl_s *epc;
+	int ret;
 
-  if (drv == NULL || drv->ops == NULL || drv->ops->bind == NULL ||
-      drv->id_table == NULL) {
-    return -EINVAL;
-  }
+	if (drv == NULL || drv->ops == NULL || drv->ops->bind == NULL || drv->id_table == NULL) {
+		return -EINVAL;
+	}
 
-  ret = nxmutex_lock(&g_pci_epf_lock);
-  if (ret < 0) {
-    return ret;
-  }
+	ret = nxmutex_lock(&g_pci_epf_lock);
+	if (ret < 0) {
+		return ret;
+	}
 
-  /* Add the driver to the pci epf driver list */
+	/* Add the driver to the pci epf driver list */
 
-  dq_addlast(&drv->node, &g_pci_epf_driver_queue);
+	dq_addlast(&drv->node, &g_pci_epf_driver_queue);
 
-  dq_for_every_entry(&g_pci_epf_device_queue, epf, struct pci_epf_device_s,
-                     node) {
-    if (epf->driver != NULL) {
-      continue;
-    }
+	dq_for_every_entry(&g_pci_epf_device_queue, epf, struct pci_epf_device_s, node)
+	{
+		if (epf->driver != NULL) {
+			continue;
+		}
 
-    /* 1. Match epf device and epf driver.
-     * 2. Get the epc by name.
-     * 3. Add epc into epf.
-     * 4. Notify the epf driver be bond.
-     */
+		/* 1. Match epf device and epf driver.
+		 * 2. Get the epc by name.
+		 * 3. Add epc into epf.
+		 * 4. Notify the epf driver be bond.
+		 */
 
-    epf->id = pci_epf_match_device(epf, drv);
-    if (epf->id == NULL) {
-      continue;
-    }
+		epf->id = pci_epf_match_device(epf, drv);
+		if (epf->id == NULL) {
+			continue;
+		}
 
-    epc = pci_get_epc(epf->epc_name);
-    if (epc == NULL) {
-      ret = -ENODEV;
-      break;
-    }
+		epc = pci_get_epc(epf->epc_name);
+		if (epc == NULL) {
+			ret = -ENODEV;
+			break;
+		}
 
-    ret = drv->probe(epf);
-    if (ret < 0) {
-      continue;
-    }
+		ret = drv->probe(epf);
+		if (ret < 0) {
+			continue;
+		}
 
-    epf->driver = drv;
+		epf->driver = drv;
 
-    /* Added the epc to epf */
+		/* Added the epc to epf */
 
-    pci_epc_add_epf(epc, epf);
+		pci_epc_add_epf(epc, epf);
 
-    /* Notify the function driver */
+		/* Notify the function driver */
 
-    pci_epf_bind(epf);
-  }
+		pci_epf_bind(epf);
+	}
 
-  nxmutex_unlock(&g_pci_epf_lock);
-  return ret;
+	nxmutex_unlock(&g_pci_epf_lock);
+	return ret;
 }
 
 /****************************************************************************
@@ -456,28 +460,29 @@ int pci_epf_register_driver(struct pci_epf_driver_s *drv) {
  *
  ****************************************************************************/
 
-int pci_epf_unregister_driver(struct pci_epf_driver_s *drv) {
-  struct pci_epf_device_s *epf;
-  int ret;
+int pci_epf_unregister_driver(struct pci_epf_driver_s *drv)
+{
+	struct pci_epf_device_s *epf;
+	int ret;
 
-  DEBUGASSERT(drv != NULL && drv->remove != NULL);
+	DEBUGASSERT(drv != NULL && drv->remove != NULL);
 
-  ret = nxmutex_lock(&g_pci_epf_lock);
-  if (ret < 0) {
-    return ret;
-  }
+	ret = nxmutex_lock(&g_pci_epf_lock);
+	if (ret < 0) {
+		return ret;
+	}
 
-  dq_for_every_entry(&g_pci_epf_device_queue, epf, struct pci_epf_device_s,
-                     node) {
-    if (epf->driver == drv) {
-      pci_epf_unbind(epf);
-      drv->remove(epf);
-      epf->driver = NULL;
-    }
-  }
+	dq_for_every_entry(&g_pci_epf_device_queue, epf, struct pci_epf_device_s, node)
+	{
+		if (epf->driver == drv) {
+			pci_epf_unbind(epf);
+			drv->remove(epf);
+			epf->driver = NULL;
+		}
+	}
 
-  dq_rem(&drv->node, &g_pci_epf_driver_queue);
+	dq_rem(&drv->node, &g_pci_epf_driver_queue);
 
-  nxmutex_unlock(&g_pci_epf_lock);
-  return ret;
+	nxmutex_unlock(&g_pci_epf_lock);
+	return ret;
 }

@@ -38,10 +38,10 @@
  ****************************************************************************/
 
 enum pci_epc_irq_type_e {
-  PCI_EPC_IRQ_UNKNOWN,
-  PCI_EPC_IRQ_LEGACY,
-  PCI_EPC_IRQ_MSI,
-  PCI_EPC_IRQ_MSIX,
+	PCI_EPC_IRQ_UNKNOWN,
+	PCI_EPC_IRQ_LEGACY,
+	PCI_EPC_IRQ_MSI,
+	PCI_EPC_IRQ_MSIX,
 };
 
 /* struct pci_epc_features_s - Features supported by a EPC device per
@@ -61,14 +61,14 @@ enum pci_epc_irq_type_e {
  */
 
 struct pci_epc_features_s {
-  unsigned int linkup_notifier : 1;
-  unsigned int core_init_notifier : 1;
-  unsigned int msi_capable : 1;
-  unsigned int msix_capable : 1;
-  uint8_t bar_reserved;
-  uint8_t bar_fixed_64bit;
-  uint64_t bar_fixed_size[PCI_STD_NUM_BARS];
-  size_t align;
+	unsigned int linkup_notifier: 1;
+	unsigned int core_init_notifier: 1;
+	unsigned int msi_capable: 1;
+	unsigned int msix_capable: 1;
+	uint8_t bar_reserved;
+	uint8_t bar_fixed_64bit;
+	uint64_t bar_fixed_size[PCI_STD_NUM_BARS];
+	size_t align;
 };
 
 /* struct pci_epc_ops_s - Set of function pointers for performing EPC
@@ -98,34 +98,29 @@ struct pci_epc_features_s {
  */
 
 struct pci_epc_ops_s {
-  int (*write_header)(struct pci_epc_ctrl_s *epc, uint8_t funcno,
-                      struct pci_epf_header_s *hdr);
-  int (*set_bar)(struct pci_epc_ctrl_s *epc, uint8_t funcno,
-                 struct pci_epf_bar_s *bar);
-  void (*clear_bar)(struct pci_epc_ctrl_s *epc, uint8_t funcno,
-                    struct pci_epf_bar_s *bar);
-  int (*map_addr)(struct pci_epc_ctrl_s *epc, uint8_t funcno, uintptr_t addr,
-                  uint64_t pci_addr, size_t size);
-  void (*unmap_addr)(struct pci_epc_ctrl_s *epc, uint8_t funcno,
-                     uintptr_t addr);
-  int (*set_msi)(struct pci_epc_ctrl_s *epc, uint8_t funcno,
-                 uint8_t interrupts);
-  int (*get_msi)(struct pci_epc_ctrl_s *epc, uint8_t funcno);
-  int (*set_msix)(struct pci_epc_ctrl_s *epc, uint8_t funcno,
-                  uint16_t interrupts, int barno, uint32_t offset);
-  int (*get_msix)(struct pci_epc_ctrl_s *epc, uint8_t funcno);
-  int (*raise_irq)(struct pci_epc_ctrl_s *epc, uint8_t funcno,
-                   enum pci_epc_irq_type_e type, uint16_t interrupt_num);
-  int (*map_msi_irq)(struct pci_epc_ctrl_s *epc, uint8_t funcno,
-                     uintptr_t phys_addr, uint8_t interrupt_num,
-                     uint32_t entry_size, uint32_t *msi_data,
-                     uint32_t *msi_addr_offset);
-  int (*start)(struct pci_epc_ctrl_s *epc);
-  void (*stop)(struct pci_epc_ctrl_s *epc);
-  const struct pci_epc_features_s *(*get_features)(struct pci_epc_ctrl_s *epc,
-                                                   uint8_t funcno);
-  int (*dma_xfer)(struct pci_epc_ctrl_s *epc, uintptr_t mapped_addr,
-                  uintptr_t local_addr, uint32_t size, bool fromdev);
+	int (*write_header)(struct pci_epc_ctrl_s *epc, uint8_t funcno,
+			    struct pci_epf_header_s *hdr);
+	int (*set_bar)(struct pci_epc_ctrl_s *epc, uint8_t funcno, struct pci_epf_bar_s *bar);
+	void (*clear_bar)(struct pci_epc_ctrl_s *epc, uint8_t funcno, struct pci_epf_bar_s *bar);
+	int (*map_addr)(struct pci_epc_ctrl_s *epc, uint8_t funcno, uintptr_t addr,
+			uint64_t pci_addr, size_t size);
+	void (*unmap_addr)(struct pci_epc_ctrl_s *epc, uint8_t funcno, uintptr_t addr);
+	int (*set_msi)(struct pci_epc_ctrl_s *epc, uint8_t funcno, uint8_t interrupts);
+	int (*get_msi)(struct pci_epc_ctrl_s *epc, uint8_t funcno);
+	int (*set_msix)(struct pci_epc_ctrl_s *epc, uint8_t funcno, uint16_t interrupts, int barno,
+			uint32_t offset);
+	int (*get_msix)(struct pci_epc_ctrl_s *epc, uint8_t funcno);
+	int (*raise_irq)(struct pci_epc_ctrl_s *epc, uint8_t funcno, enum pci_epc_irq_type_e type,
+			 uint16_t interrupt_num);
+	int (*map_msi_irq)(struct pci_epc_ctrl_s *epc, uint8_t funcno, uintptr_t phys_addr,
+			   uint8_t interrupt_num, uint32_t entry_size, uint32_t *msi_data,
+			   uint32_t *msi_addr_offset);
+	int (*start)(struct pci_epc_ctrl_s *epc);
+	void (*stop)(struct pci_epc_ctrl_s *epc);
+	const struct pci_epc_features_s *(*get_features)(struct pci_epc_ctrl_s *epc,
+							 uint8_t funcno);
+	int (*dma_xfer)(struct pci_epc_ctrl_s *epc, uintptr_t mapped_addr, uintptr_t local_addr,
+			uint32_t size, bool fromdev);
 };
 
 /* struct pci_epc_mem_window_s - Address window of the endpoint controller
@@ -137,10 +132,10 @@ struct pci_epc_ops_s {
  */
 
 struct pci_epc_mem_window_s {
-  void *virt_base;
-  uintptr_t phys_base;
-  size_t size;
-  size_t page_size;
+	void *virt_base;
+	uintptr_t phys_base;
+	size_t size;
+	size_t page_size;
 };
 
 /* struct pci_epc_mem_s - Address space of the endpoint controller
@@ -155,17 +150,17 @@ struct pci_epc_mem_window_s {
  */
 
 struct pci_epc_mem_s {
-  void *virt_base;
-  uintptr_t phys_base;
-  size_t size;
-  size_t page_size;
+	void *virt_base;
+	uintptr_t phys_base;
+	size_t size;
+	size_t page_size;
 
-  unsigned long *bitmap;
-  int pages;
+	unsigned long *bitmap;
+	int pages;
 
-  /* Mutex to protect against concurrent access for memory allocation */
+	/* Mutex to protect against concurrent access for memory allocation */
 
-  mutex_t lock;
+	mutex_t lock;
 };
 
 /* struct pci_epc_ctrl_s - Represents the PCI EPC device
@@ -184,20 +179,20 @@ struct pci_epc_mem_s {
  */
 
 struct pci_epc_ctrl_s {
-  dq_queue_t epf;
-  const struct pci_epc_ops_s *ops;
-  struct pci_epc_mem_s *mem;
-  unsigned int num_windows;
-  uint8_t max_functions;
-  dq_entry_t node;
-  struct mm_heap_s *dmaheap;
+	dq_queue_t epf;
+	const struct pci_epc_ops_s *ops;
+	struct pci_epc_mem_s *mem;
+	unsigned int num_windows;
+	uint8_t max_functions;
+	dq_entry_t node;
+	struct mm_heap_s *dmaheap;
 
-  /* Mutex to protect against concurrent access of EP controller */
+	/* Mutex to protect against concurrent access of EP controller */
 
-  mutex_t lock;
-  unsigned long funcno_map;
-  void *priv;
-  char name[0];
+	mutex_t lock;
+	unsigned long funcno_map;
+	void *priv;
+	char name[0];
 };
 
 /****************************************************************************
@@ -244,8 +239,7 @@ struct pci_epc_ctrl_s *pci_get_epc(const char *epc_name);
  *
  ****************************************************************************/
 
-int pci_epc_get_next_free_bar(const struct pci_epc_features_s *epc_features,
-                              int barno);
+int pci_epc_get_next_free_bar(const struct pci_epc_features_s *epc_features, int barno);
 
 /****************************************************************************
  * Name: pci_epc_get_first_free_bar
@@ -287,8 +281,7 @@ int pci_epc_get_next_free_bar(const struct pci_epc_features_s *epc_features,
  *
  ****************************************************************************/
 
-const struct pci_epc_features_s *
-pci_epc_get_features(struct pci_epc_ctrl_s *epc, uint8_t funcno);
+const struct pci_epc_features_s *pci_epc_get_features(struct pci_epc_ctrl_s *epc, uint8_t funcno);
 
 /****************************************************************************
  * Name: pci_epc_stop
@@ -345,8 +338,8 @@ int pci_epc_start(struct pci_epc_ctrl_s *epc);
  *
  ****************************************************************************/
 
-int pci_epc_raise_irq(struct pci_epc_ctrl_s *epc, uint8_t funcno,
-                      enum pci_epc_irq_type_e type, uint16_t interrupt_num);
+int pci_epc_raise_irq(struct pci_epc_ctrl_s *epc, uint8_t funcno, enum pci_epc_irq_type_e type,
+		      uint16_t interrupt_num);
 
 /****************************************************************************
  * Name: pci_epc_map_msi_irq
@@ -378,10 +371,9 @@ int pci_epc_raise_irq(struct pci_epc_ctrl_s *epc, uint8_t funcno,
  *
  ****************************************************************************/
 
-int pci_epc_map_msi_irq(struct pci_epc_ctrl_s *epc, uint8_t funcno,
-                        uintptr_t phys_addr, uint8_t interrupt_num,
-                        uint32_t entry_size, uint32_t *msi_data,
-                        uint32_t *msi_addr_offset);
+int pci_epc_map_msi_irq(struct pci_epc_ctrl_s *epc, uint8_t funcno, uintptr_t phys_addr,
+			uint8_t interrupt_num, uint32_t entry_size, uint32_t *msi_data,
+			uint32_t *msi_addr_offset);
 
 /****************************************************************************
  * Name: pci_epc_get_msi
@@ -420,8 +412,7 @@ int pci_epc_get_msi(struct pci_epc_ctrl_s *epc, uint8_t funcno);
  *
  ****************************************************************************/
 
-int pci_epc_set_msi(struct pci_epc_ctrl_s *epc, uint8_t funcno,
-                    uint8_t interrupts);
+int pci_epc_set_msi(struct pci_epc_ctrl_s *epc, uint8_t funcno, uint8_t interrupts);
 
 /****************************************************************************
  * Name: pci_epc_get_msix
@@ -462,8 +453,8 @@ int pci_epc_get_msix(struct pci_epc_ctrl_s *epc, uint8_t funcno);
  *
  ****************************************************************************/
 
-int pci_epc_set_msix(struct pci_epc_ctrl_s *epc, uint8_t funcno,
-                     uint16_t interrupts, int barno, uint32_t offset);
+int pci_epc_set_msix(struct pci_epc_ctrl_s *epc, uint8_t funcno, uint16_t interrupts, int barno,
+		     uint32_t offset);
 
 /****************************************************************************
  * Name: pci_epc_unmap_addr
@@ -483,8 +474,7 @@ int pci_epc_set_msix(struct pci_epc_ctrl_s *epc, uint8_t funcno,
  *
  ****************************************************************************/
 
-void pci_epc_unmap_addr(struct pci_epc_ctrl_s *epc, uint8_t funcno,
-                        uintptr_t phys_addr);
+void pci_epc_unmap_addr(struct pci_epc_ctrl_s *epc, uint8_t funcno, uintptr_t phys_addr);
 
 /****************************************************************************
  * Name: pci_epc_map_addr
@@ -506,8 +496,8 @@ void pci_epc_unmap_addr(struct pci_epc_ctrl_s *epc, uint8_t funcno,
  *
  ****************************************************************************/
 
-int pci_epc_map_addr(struct pci_epc_ctrl_s *epc, uint8_t funcno,
-                     uintptr_t phys_addr, uint64_t pci_addr, size_t size);
+int pci_epc_map_addr(struct pci_epc_ctrl_s *epc, uint8_t funcno, uintptr_t phys_addr,
+		     uint64_t pci_addr, size_t size);
 
 /****************************************************************************
  * Name: pci_epc_clear_bar
@@ -527,8 +517,7 @@ int pci_epc_map_addr(struct pci_epc_ctrl_s *epc, uint8_t funcno,
  *
  ****************************************************************************/
 
-void pci_epc_clear_bar(struct pci_epc_ctrl_s *epc, uint8_t funcno,
-                       struct pci_epf_bar_s *bar);
+void pci_epc_clear_bar(struct pci_epc_ctrl_s *epc, uint8_t funcno, struct pci_epf_bar_s *bar);
 
 /****************************************************************************
  * Name: pci_epc_set_bar
@@ -548,8 +537,7 @@ void pci_epc_clear_bar(struct pci_epc_ctrl_s *epc, uint8_t funcno,
  *
  ****************************************************************************/
 
-int pci_epc_set_bar(struct pci_epc_ctrl_s *epc, uint8_t funcno,
-                    struct pci_epf_bar_s *bar);
+int pci_epc_set_bar(struct pci_epc_ctrl_s *epc, uint8_t funcno, struct pci_epf_bar_s *bar);
 
 /****************************************************************************
  * Name: pci_epc_write_header
@@ -574,7 +562,7 @@ int pci_epc_set_bar(struct pci_epc_ctrl_s *epc, uint8_t funcno,
  ****************************************************************************/
 
 int pci_epc_write_header(struct pci_epc_ctrl_s *epc, uint8_t funcno,
-                         struct pci_epf_header_s *header);
+			 struct pci_epf_header_s *header);
 
 /****************************************************************************
  * Name: pci_epc_add_epf
@@ -617,8 +605,7 @@ int pci_epc_add_epf(struct pci_epc_ctrl_s *epc, struct pci_epf_device_s *epf);
  *
  ****************************************************************************/
 
-void pci_epc_remove_epf(struct pci_epc_ctrl_s *epc,
-                        struct pci_epf_device_s *epf);
+void pci_epc_remove_epf(struct pci_epc_ctrl_s *epc, struct pci_epf_device_s *epf);
 
 /****************************************************************************
  * Name: pci_epc_linkup
@@ -720,9 +707,8 @@ void pci_epc_bme_notify(struct pci_epc_ctrl_s *epc);
  *
  ****************************************************************************/
 
-struct pci_epc_ctrl_s *pci_epc_create(const char *name, void *priv,
-                                      void *dma_addr, size_t dma_len,
-                                      const struct pci_epc_ops_s *ops);
+struct pci_epc_ctrl_s *pci_epc_create(const char *name, void *priv, void *dma_addr, size_t dma_len,
+				      const struct pci_epc_ops_s *ops);
 /****************************************************************************
  * Name: pci_epc_destroy
  *
@@ -760,9 +746,8 @@ void pci_epc_destroy(struct pci_epc_ctrl_s *epc);
  *
  ****************************************************************************/
 
-int pci_epc_mem_multi_init(struct pci_epc_ctrl_s *epc,
-                           const struct pci_epc_mem_window_s *windows,
-                           unsigned int num_windows);
+int pci_epc_mem_multi_init(struct pci_epc_ctrl_s *epc, const struct pci_epc_mem_window_s *windows,
+			   unsigned int num_windows);
 
 /****************************************************************************
  * Name: pci_epc_mem_init
@@ -783,8 +768,8 @@ int pci_epc_mem_multi_init(struct pci_epc_ctrl_s *epc,
  *
  ****************************************************************************/
 
-int pci_epc_mem_init(struct pci_epc_ctrl_s *epc, void *virt, uintptr_t phys,
-                     size_t size, size_t page_size);
+int pci_epc_mem_init(struct pci_epc_ctrl_s *epc, void *virt, uintptr_t phys, size_t size,
+		     size_t page_size);
 
 /****************************************************************************
  * Name: pci_epc_mem_exit
@@ -824,8 +809,7 @@ void pci_epc_mem_exit(struct pci_epc_ctrl_s *epc);
  *
  ****************************************************************************/
 
-void *pci_epc_mem_alloc_addr(struct pci_epc_ctrl_s *epc, uintptr_t *phys,
-                             size_t size);
+void *pci_epc_mem_alloc_addr(struct pci_epc_ctrl_s *epc, uintptr_t *phys, size_t size);
 
 /****************************************************************************
  * Name: pci_epc_mem_free_addr
@@ -845,8 +829,7 @@ void *pci_epc_mem_alloc_addr(struct pci_epc_ctrl_s *epc, uintptr_t *phys,
  *
  ****************************************************************************/
 
-void pci_epc_mem_free_addr(struct pci_epc_ctrl_s *epc, uintptr_t phys_addr,
-                           size_t size);
+void pci_epc_mem_free_addr(struct pci_epc_ctrl_s *epc, uintptr_t phys_addr, size_t size);
 
 /****************************************************************************
  * Name: pci_epc_dma_alloc
@@ -885,8 +868,7 @@ void *pci_epc_dma_alloc(struct pci_epc_ctrl_s *epc, size_t size);
  *
  ****************************************************************************/
 
-void *pci_epc_dma_memalign(struct pci_epc_ctrl_s *epc, size_t alignment,
-                           size_t size);
+void *pci_epc_dma_memalign(struct pci_epc_ctrl_s *epc, size_t alignment, size_t size);
 
 /****************************************************************************
  * Name: pci_epc_dma_free

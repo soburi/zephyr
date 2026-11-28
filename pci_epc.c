@@ -70,28 +70,29 @@ static DEFINE_PER_CPU_BMP(dq_queue_t, g_pci_epc_device_queue);
  *
  ****************************************************************************/
 
-struct pci_epc_ctrl_s *pci_get_epc(FAR const char *epc_name) {
-  struct pci_epc_ctrl_s *res = NULL;
-  struct pci_epc_ctrl_s *epc;
-  int ret;
+struct pci_epc_ctrl_s *pci_get_epc(FAR const char *epc_name)
+{
+	struct pci_epc_ctrl_s *res = NULL;
+	struct pci_epc_ctrl_s *epc;
+	int ret;
 
-  DEBUGASSERT(epc_name != NULL);
+	DEBUGASSERT(epc_name != NULL);
 
-  ret = nxmutex_lock(&g_pci_epc_lock);
-  if (ret < 0) {
-    return NULL;
-  }
+	ret = nxmutex_lock(&g_pci_epc_lock);
+	if (ret < 0) {
+		return NULL;
+	}
 
-  dq_for_every_entry(&g_pci_epc_device_queue, epc, struct pci_epc_ctrl_s,
-                     node) {
-    if (strcmp(epc_name, epc->name) == 0) {
-      res = epc;
-      break;
-    }
-  }
+	dq_for_every_entry(&g_pci_epc_device_queue, epc, struct pci_epc_ctrl_s, node)
+	{
+		if (strcmp(epc_name, epc->name) == 0) {
+			res = epc;
+			break;
+		}
+	}
 
-  nxmutex_unlock(&g_pci_epc_lock);
-  return res;
+	nxmutex_unlock(&g_pci_epc_lock);
+	return res;
 }
 
 /****************************************************************************
@@ -115,35 +116,35 @@ struct pci_epc_ctrl_s *pci_get_epc(FAR const char *epc_name) {
  *
  ****************************************************************************/
 
-int pci_epc_get_next_free_bar(const struct pci_epc_features_s *epc_features,
-                              int barno) {
-  unsigned long free_bar;
+int pci_epc_get_next_free_bar(const struct pci_epc_features_s *epc_features, int barno)
+{
+	unsigned long free_bar;
 
-  if (epc_features == NULL) {
-    return -EINVAL;
-  }
+	if (epc_features == NULL) {
+		return -EINVAL;
+	}
 
-  /* If 'bar - 1' is a 64-bit BAR, move to the next BAR */
+	/* If 'bar - 1' is a 64-bit BAR, move to the next BAR */
 
-  if ((epc_features->bar_fixed_64bit << 1) & (1 << barno)) {
-    barno++;
-  }
+	if ((epc_features->bar_fixed_64bit << 1) & (1 << barno)) {
+		barno++;
+	}
 
-  /* Find if the reserved BAR is also a 64-bit BAR */
+	/* Find if the reserved BAR is also a 64-bit BAR */
 
-  free_bar = epc_features->bar_reserved & epc_features->bar_fixed_64bit;
+	free_bar = epc_features->bar_reserved & epc_features->bar_fixed_64bit;
 
-  /* Set the adjacent bit if the reserved BAR is also a 64-bit BAR */
+	/* Set the adjacent bit if the reserved BAR is also a 64-bit BAR */
 
-  free_bar <<= 1;
-  free_bar |= epc_features->bar_reserved;
+	free_bar <<= 1;
+	free_bar |= epc_features->bar_reserved;
 
-  free_bar = find_next_zero_bit(&free_bar, PCI_STD_NUM_BARS, barno);
-  if (free_bar >= PCI_STD_NUM_BARS) {
-    return -ENOENT;
-  }
+	free_bar = find_next_zero_bit(&free_bar, PCI_STD_NUM_BARS, barno);
+	if (free_bar >= PCI_STD_NUM_BARS) {
+		return -ENOENT;
+	}
 
-  return free_bar;
+	return free_bar;
 }
 
 /****************************************************************************
@@ -166,20 +167,19 @@ int pci_epc_get_next_free_bar(const struct pci_epc_features_s *epc_features,
  *
  ****************************************************************************/
 
-const struct pci_epc_features_s *
-pci_epc_get_features(struct pci_epc_ctrl_s *epc, uint8_t funcno) {
-  const struct pci_epc_features_s *epc_features;
+const struct pci_epc_features_s *pci_epc_get_features(struct pci_epc_ctrl_s *epc, uint8_t funcno)
+{
+	const struct pci_epc_features_s *epc_features;
 
-  if (epc == NULL || epc->ops->get_features == NULL ||
-      funcno >= epc->max_functions) {
-    return NULL;
-  }
+	if (epc == NULL || epc->ops->get_features == NULL || funcno >= epc->max_functions) {
+		return NULL;
+	}
 
-  nxmutex_lock(&epc->lock);
-  epc_features = epc->ops->get_features(epc, funcno);
-  nxmutex_unlock(&epc->lock);
+	nxmutex_lock(&epc->lock);
+	epc_features = epc->ops->get_features(epc, funcno);
+	nxmutex_unlock(&epc->lock);
 
-  return epc_features;
+	return epc_features;
 }
 
 /****************************************************************************
@@ -198,14 +198,15 @@ pci_epc_get_features(struct pci_epc_ctrl_s *epc, uint8_t funcno) {
  *
  ****************************************************************************/
 
-void pci_epc_stop(struct pci_epc_ctrl_s *epc) {
-  if (epc == NULL || !epc->ops->stop) {
-    return;
-  }
+void pci_epc_stop(struct pci_epc_ctrl_s *epc)
+{
+	if (epc == NULL || !epc->ops->stop) {
+		return;
+	}
 
-  nxmutex_lock(&epc->lock);
-  epc->ops->stop(epc);
-  nxmutex_unlock(&epc->lock);
+	nxmutex_lock(&epc->lock);
+	epc->ops->stop(epc);
+	nxmutex_unlock(&epc->lock);
 }
 
 /****************************************************************************
@@ -224,18 +225,19 @@ void pci_epc_stop(struct pci_epc_ctrl_s *epc) {
  *
  ****************************************************************************/
 
-int pci_epc_start(struct pci_epc_ctrl_s *epc) {
-  int ret;
+int pci_epc_start(struct pci_epc_ctrl_s *epc)
+{
+	int ret;
 
-  if (epc == NULL || !epc->ops->start) {
-    return -EINVAL;
-  }
+	if (epc == NULL || !epc->ops->start) {
+		return -EINVAL;
+	}
 
-  nxmutex_lock(&epc->lock);
-  ret = epc->ops->start(epc);
-  nxmutex_unlock(&epc->lock);
+	nxmutex_lock(&epc->lock);
+	ret = epc->ops->start(epc);
+	nxmutex_unlock(&epc->lock);
 
-  return ret;
+	return ret;
 }
 
 /****************************************************************************
@@ -257,20 +259,20 @@ int pci_epc_start(struct pci_epc_ctrl_s *epc) {
  *
  ****************************************************************************/
 
-int pci_epc_raise_irq(struct pci_epc_ctrl_s *epc, uint8_t funcno,
-                      enum pci_epc_irq_type_e type, uint16_t interrupt_num) {
-  int ret;
+int pci_epc_raise_irq(struct pci_epc_ctrl_s *epc, uint8_t funcno, enum pci_epc_irq_type_e type,
+		      uint16_t interrupt_num)
+{
+	int ret;
 
-  if (epc == NULL || epc->ops->raise_irq == NULL ||
-      funcno >= epc->max_functions) {
-    return -EINVAL;
-  }
+	if (epc == NULL || epc->ops->raise_irq == NULL || funcno >= epc->max_functions) {
+		return -EINVAL;
+	}
 
-  nxmutex_lock(&epc->lock);
-  ret = epc->ops->raise_irq(epc, funcno, type, interrupt_num);
-  nxmutex_unlock(&epc->lock);
+	nxmutex_lock(&epc->lock);
+	ret = epc->ops->raise_irq(epc, funcno, type, interrupt_num);
+	nxmutex_unlock(&epc->lock);
 
-  return ret;
+	return ret;
 }
 
 /****************************************************************************
@@ -303,23 +305,22 @@ int pci_epc_raise_irq(struct pci_epc_ctrl_s *epc, uint8_t funcno,
  *
  ****************************************************************************/
 
-int pci_epc_map_msi_irq(struct pci_epc_ctrl_s *epc, uint8_t funcno,
-                        uintptr_t phys_addr, uint8_t interrupt_num,
-                        uint32_t entry_size, uint32_t *msi_data,
-                        uint32_t *msi_addr_offset) {
-  int ret;
+int pci_epc_map_msi_irq(struct pci_epc_ctrl_s *epc, uint8_t funcno, uintptr_t phys_addr,
+			uint8_t interrupt_num, uint32_t entry_size, uint32_t *msi_data,
+			uint32_t *msi_addr_offset)
+{
+	int ret;
 
-  if (epc == NULL || funcno >= epc->max_functions ||
-      epc->ops->map_msi_irq == NULL) {
-    return -EINVAL;
-  }
+	if (epc == NULL || funcno >= epc->max_functions || epc->ops->map_msi_irq == NULL) {
+		return -EINVAL;
+	}
 
-  nxmutex_lock(&epc->lock);
-  ret = epc->ops->map_msi_irq(epc, funcno, phys_addr, interrupt_num, entry_size,
-                              msi_data, msi_addr_offset);
-  nxmutex_unlock(&epc->lock);
+	nxmutex_lock(&epc->lock);
+	ret = epc->ops->map_msi_irq(epc, funcno, phys_addr, interrupt_num, entry_size, msi_data,
+				    msi_addr_offset);
+	nxmutex_unlock(&epc->lock);
 
-  return ret;
+	return ret;
 }
 
 /****************************************************************************
@@ -348,23 +349,23 @@ int pci_epc_map_msi_irq(struct pci_epc_ctrl_s *epc, uint8_t funcno,
  *
  ****************************************************************************/
 
-int pci_epc_get_msi(struct pci_epc_ctrl_s *epc, uint8_t funcno) {
-  int interrupt;
+int pci_epc_get_msi(struct pci_epc_ctrl_s *epc, uint8_t funcno)
+{
+	int interrupt;
 
-  if (epc == NULL || funcno >= epc->max_functions ||
-      epc->ops->get_msi == NULL) {
-    return -EINVAL;
-  }
+	if (epc == NULL || funcno >= epc->max_functions || epc->ops->get_msi == NULL) {
+		return -EINVAL;
+	}
 
-  nxmutex_lock(&epc->lock);
-  interrupt = epc->ops->get_msi(epc, funcno);
-  nxmutex_unlock(&epc->lock);
+	nxmutex_lock(&epc->lock);
+	interrupt = epc->ops->get_msi(epc, funcno);
+	nxmutex_unlock(&epc->lock);
 
-  if (interrupt >= 0) {
-    interrupt = 1 << interrupt;
-  }
+	if (interrupt >= 0) {
+		interrupt = 1 << interrupt;
+	}
 
-  return interrupt;
+	return interrupt;
 }
 
 /****************************************************************************
@@ -391,22 +392,22 @@ int pci_epc_get_msi(struct pci_epc_ctrl_s *epc, uint8_t funcno) {
  *
  ****************************************************************************/
 
-int pci_epc_set_msi(struct pci_epc_ctrl_s *epc, uint8_t funcno,
-                    uint8_t interrupts) {
-  int ret;
+int pci_epc_set_msi(struct pci_epc_ctrl_s *epc, uint8_t funcno, uint8_t interrupts)
+{
+	int ret;
 
-  if (epc == NULL || funcno >= epc->max_functions || interrupts < 1 ||
-      interrupts > 32 || epc->ops->set_msi == NULL) {
-    return -EINVAL;
-  }
+	if (epc == NULL || funcno >= epc->max_functions || interrupts < 1 || interrupts > 32 ||
+	    epc->ops->set_msi == NULL) {
+		return -EINVAL;
+	}
 
-  interrupts = order_base_2(interrupts);
+	interrupts = order_base_2(interrupts);
 
-  nxmutex_lock(&epc->lock);
-  ret = epc->ops->set_msi(epc, funcno, interrupts);
-  nxmutex_unlock(&epc->lock);
+	nxmutex_lock(&epc->lock);
+	ret = epc->ops->set_msi(epc, funcno, interrupts);
+	nxmutex_unlock(&epc->lock);
 
-  return ret;
+	return ret;
 }
 
 /****************************************************************************
@@ -431,23 +432,23 @@ int pci_epc_set_msi(struct pci_epc_ctrl_s *epc, uint8_t funcno,
  *
  ****************************************************************************/
 
-int pci_epc_get_msix(struct pci_epc_ctrl_s *epc, uint8_t funcno) {
-  int interrupt;
+int pci_epc_get_msix(struct pci_epc_ctrl_s *epc, uint8_t funcno)
+{
+	int interrupt;
 
-  if (epc == NULL || funcno >= epc->max_functions ||
-      epc->ops->get_msix == NULL) {
-    return -EINVAL;
-  }
+	if (epc == NULL || funcno >= epc->max_functions || epc->ops->get_msix == NULL) {
+		return -EINVAL;
+	}
 
-  nxmutex_lock(&epc->lock);
-  interrupt = epc->ops->get_msix(epc, funcno);
-  nxmutex_unlock(&epc->lock);
+	nxmutex_lock(&epc->lock);
+	interrupt = epc->ops->get_msix(epc, funcno);
+	nxmutex_unlock(&epc->lock);
 
-  if (interrupt >= 0) {
-    interrupt += 1;
-  }
+	if (interrupt >= 0) {
+		interrupt += 1;
+	}
 
-  return interrupt;
+	return interrupt;
 }
 
 /****************************************************************************
@@ -475,20 +476,21 @@ int pci_epc_get_msix(struct pci_epc_ctrl_s *epc, uint8_t funcno) {
  *
  ****************************************************************************/
 
-int pci_epc_set_msix(struct pci_epc_ctrl_s *epc, uint8_t funcno,
-                     uint16_t interrupts, int barno, uint32_t offset) {
-  int ret;
+int pci_epc_set_msix(struct pci_epc_ctrl_s *epc, uint8_t funcno, uint16_t interrupts, int barno,
+		     uint32_t offset)
+{
+	int ret;
 
-  if (epc == NULL || funcno >= epc->max_functions || interrupts < 1 ||
-      interrupts > 2048 || epc->ops->set_msix == NULL) {
-    return -EINVAL;
-  }
+	if (epc == NULL || funcno >= epc->max_functions || interrupts < 1 || interrupts > 2048 ||
+	    epc->ops->set_msix == NULL) {
+		return -EINVAL;
+	}
 
-  nxmutex_lock(&epc->lock);
-  ret = epc->ops->set_msix(epc, funcno, interrupts - 1, barno, offset);
-  nxmutex_unlock(&epc->lock);
+	nxmutex_lock(&epc->lock);
+	ret = epc->ops->set_msix(epc, funcno, interrupts - 1, barno, offset);
+	nxmutex_unlock(&epc->lock);
 
-  return ret;
+	return ret;
 }
 
 /****************************************************************************
@@ -509,16 +511,15 @@ int pci_epc_set_msix(struct pci_epc_ctrl_s *epc, uint8_t funcno,
  *
  ****************************************************************************/
 
-void pci_epc_unmap_addr(struct pci_epc_ctrl_s *epc, uint8_t funcno,
-                        uintptr_t phys_addr) {
-  if (epc == NULL || funcno >= epc->max_functions ||
-      epc->ops->unmap_addr == NULL) {
-    return;
-  }
+void pci_epc_unmap_addr(struct pci_epc_ctrl_s *epc, uint8_t funcno, uintptr_t phys_addr)
+{
+	if (epc == NULL || funcno >= epc->max_functions || epc->ops->unmap_addr == NULL) {
+		return;
+	}
 
-  nxmutex_lock(&epc->lock);
-  epc->ops->unmap_addr(epc, funcno, phys_addr);
-  nxmutex_unlock(&epc->lock);
+	nxmutex_lock(&epc->lock);
+	epc->ops->unmap_addr(epc, funcno, phys_addr);
+	nxmutex_unlock(&epc->lock);
 }
 
 /****************************************************************************
@@ -541,20 +542,20 @@ void pci_epc_unmap_addr(struct pci_epc_ctrl_s *epc, uint8_t funcno,
  *
  ****************************************************************************/
 
-int pci_epc_map_addr(struct pci_epc_ctrl_s *epc, uint8_t funcno,
-                     uintptr_t phys_addr, uint64_t pci_addr, size_t size) {
-  int ret;
+int pci_epc_map_addr(struct pci_epc_ctrl_s *epc, uint8_t funcno, uintptr_t phys_addr,
+		     uint64_t pci_addr, size_t size)
+{
+	int ret;
 
-  if (epc == NULL || funcno >= epc->max_functions ||
-      epc->ops->map_addr == NULL) {
-    return -EINVAL;
-  }
+	if (epc == NULL || funcno >= epc->max_functions || epc->ops->map_addr == NULL) {
+		return -EINVAL;
+	}
 
-  nxmutex_lock(&epc->lock);
-  ret = epc->ops->map_addr(epc, funcno, phys_addr, pci_addr, size);
-  nxmutex_unlock(&epc->lock);
+	nxmutex_lock(&epc->lock);
+	ret = epc->ops->map_addr(epc, funcno, phys_addr, pci_addr, size);
+	nxmutex_unlock(&epc->lock);
 
-  return ret;
+	return ret;
 }
 
 /****************************************************************************
@@ -575,18 +576,16 @@ int pci_epc_map_addr(struct pci_epc_ctrl_s *epc, uint8_t funcno,
  *
  ****************************************************************************/
 
-void pci_epc_clear_bar(struct pci_epc_ctrl_s *epc, uint8_t funcno,
-                       struct pci_epf_bar_s *bar) {
-  if (epc == NULL || funcno >= epc->max_functions ||
-      epc->ops->clear_bar == NULL ||
-      (bar->barno == PCI_STD_NUM_BARS - 1 &&
-       (bar->flags & PCI_BASE_ADDRESS_MEM_TYPE_64))) {
-    return;
-  }
+void pci_epc_clear_bar(struct pci_epc_ctrl_s *epc, uint8_t funcno, struct pci_epf_bar_s *bar)
+{
+	if (epc == NULL || funcno >= epc->max_functions || epc->ops->clear_bar == NULL ||
+	    (bar->barno == PCI_STD_NUM_BARS - 1 && (bar->flags & PCI_BASE_ADDRESS_MEM_TYPE_64))) {
+		return;
+	}
 
-  nxmutex_lock(&epc->lock);
-  epc->ops->clear_bar(epc, funcno, bar);
-  nxmutex_unlock(&epc->lock);
+	nxmutex_lock(&epc->lock);
+	epc->ops->clear_bar(epc, funcno, bar);
+	nxmutex_unlock(&epc->lock);
 }
 
 /****************************************************************************
@@ -607,24 +606,23 @@ void pci_epc_clear_bar(struct pci_epc_ctrl_s *epc, uint8_t funcno,
  *
  ****************************************************************************/
 
-int pci_epc_set_bar(struct pci_epc_ctrl_s *epc, uint8_t funcno,
-                    struct pci_epf_bar_s *bar) {
-  int flags = bar->flags;
-  int ret;
+int pci_epc_set_bar(struct pci_epc_ctrl_s *epc, uint8_t funcno, struct pci_epf_bar_s *bar)
+{
+	int flags = bar->flags;
+	int ret;
 
-  if (epc == NULL || funcno >= epc->max_functions ||
-      (bar->barno == PCI_STD_NUM_BARS - 1 &&
-       flags & PCI_BASE_ADDRESS_MEM_TYPE_64) ||
-      (bar->size > UINT32_MAX && !(flags & PCI_BASE_ADDRESS_MEM_TYPE_64)) ||
-      epc->ops->set_bar == NULL) {
-    return -EINVAL;
-  }
+	if (epc == NULL || funcno >= epc->max_functions ||
+	    (bar->barno == PCI_STD_NUM_BARS - 1 && flags & PCI_BASE_ADDRESS_MEM_TYPE_64) ||
+	    (bar->size > UINT32_MAX && !(flags & PCI_BASE_ADDRESS_MEM_TYPE_64)) ||
+	    epc->ops->set_bar == NULL) {
+		return -EINVAL;
+	}
 
-  nxmutex_lock(&epc->lock);
-  ret = epc->ops->set_bar(epc, funcno, bar);
-  nxmutex_unlock(&epc->lock);
+	nxmutex_lock(&epc->lock);
+	ret = epc->ops->set_bar(epc, funcno, bar);
+	nxmutex_unlock(&epc->lock);
 
-  return ret;
+	return ret;
 }
 
 /****************************************************************************
@@ -650,19 +648,19 @@ int pci_epc_set_bar(struct pci_epc_ctrl_s *epc, uint8_t funcno,
  ****************************************************************************/
 
 int pci_epc_write_header(struct pci_epc_ctrl_s *epc, uint8_t funcno,
-                         struct pci_epf_header_s *header) {
-  int ret;
+			 struct pci_epf_header_s *header)
+{
+	int ret;
 
-  if (epc == NULL || epc->ops->write_header == NULL ||
-      funcno >= epc->max_functions) {
-    return -EINVAL;
-  }
+	if (epc == NULL || epc->ops->write_header == NULL || funcno >= epc->max_functions) {
+		return -EINVAL;
+	}
 
-  nxmutex_lock(&epc->lock);
-  ret = epc->ops->write_header(epc, funcno, header);
-  nxmutex_unlock(&epc->lock);
+	nxmutex_lock(&epc->lock);
+	ret = epc->ops->write_header(epc, funcno, header);
+	nxmutex_unlock(&epc->lock);
 
-  return ret;
+	return ret;
 }
 
 /****************************************************************************
@@ -686,35 +684,35 @@ int pci_epc_write_header(struct pci_epc_ctrl_s *epc, uint8_t funcno,
  *
  ****************************************************************************/
 
-int pci_epc_add_epf(struct pci_epc_ctrl_s *epc,
-                    struct pci_epf_device_s *epf) {
-  uint32_t funcno;
-  int ret = 0;
+int pci_epc_add_epf(struct pci_epc_ctrl_s *epc, struct pci_epf_device_s *epf)
+{
+	uint32_t funcno;
+	int ret = 0;
 
-  DEBUGASSERT(epc != NULL && epf != NULL);
+	DEBUGASSERT(epc != NULL && epf != NULL);
 
-  if (epf->epc) {
-    return -EBUSY;
-  }
+	if (epf->epc) {
+		return -EBUSY;
+	}
 
-  nxmutex_lock(&epc->lock);
+	nxmutex_lock(&epc->lock);
 
-  funcno = find_first_zero_bit(&epc->funcno_map, epc->max_functions);
-  if (funcno >= epc->max_functions) {
-    pcierr("Exceeding max supported Function Number\n");
-    ret = -ENOENT;
-    goto out;
-  }
+	funcno = find_first_zero_bit(&epc->funcno_map, epc->max_functions);
+	if (funcno >= epc->max_functions) {
+		pcierr("Exceeding max supported Function Number\n");
+		ret = -ENOENT;
+		goto out;
+	}
 
-  set_bit(funcno, &epc->funcno_map);
-  epf->funcno = funcno;
-  epf->epc = epc;
+	set_bit(funcno, &epc->funcno_map);
+	epf->funcno = funcno;
+	epf->epc = epc;
 
-  dq_addlast(&epf->epc_node, &epc->epf);
+	dq_addlast(&epf->epc_node, &epc->epf);
 
 out:
-  nxmutex_unlock(&epc->lock);
-  return ret;
+	nxmutex_unlock(&epc->lock);
+	return ret;
 }
 
 /****************************************************************************
@@ -735,17 +733,17 @@ out:
  *
  ****************************************************************************/
 
-void pci_epc_remove_epf(struct pci_epc_ctrl_s *epc,
-                        struct pci_epf_device_s *epf) {
-  if (epc == NULL || epf == NULL || epf->epc != epc) {
-    return;
-  }
+void pci_epc_remove_epf(struct pci_epc_ctrl_s *epc, struct pci_epf_device_s *epf)
+{
+	if (epc == NULL || epf == NULL || epf->epc != epc) {
+		return;
+	}
 
-  nxmutex_lock(&epc->lock);
-  clear_bit(epf->funcno, &epc->funcno_map);
-  dq_rem(&epf->epc_node, &epc->epf);
-  epf->epc = NULL;
-  nxmutex_unlock(&epc->lock);
+	nxmutex_lock(&epc->lock);
+	clear_bit(epf->funcno, &epc->funcno_map);
+	dq_rem(&epf->epc_node, &epc->epf);
+	epf->epc = NULL;
+	nxmutex_unlock(&epc->lock);
 }
 
 /****************************************************************************
@@ -766,24 +764,26 @@ void pci_epc_remove_epf(struct pci_epc_ctrl_s *epc,
  *
  ****************************************************************************/
 
-void pci_epc_linkup(struct pci_epc_ctrl_s *epc) {
-  struct pci_epf_device_s *epf;
+void pci_epc_linkup(struct pci_epc_ctrl_s *epc)
+{
+	struct pci_epf_device_s *epf;
 
-  if (epc == NULL) {
-    return;
-  }
+	if (epc == NULL) {
+		return;
+	}
 
-  nxmutex_lock(&epc->lock);
-  dq_for_every_entry(&epc->epf, epf, struct pci_epf_device_s, epc_node) {
-    nxmutex_lock(&epf->lock);
-    if (epf->event_ops && epf->event_ops->link_up) {
-      epf->event_ops->link_up(epf);
-    }
+	nxmutex_lock(&epc->lock);
+	dq_for_every_entry(&epc->epf, epf, struct pci_epf_device_s, epc_node)
+	{
+		nxmutex_lock(&epf->lock);
+		if (epf->event_ops && epf->event_ops->link_up) {
+			epf->event_ops->link_up(epf);
+		}
 
-    nxmutex_unlock(&epf->lock);
-  }
+		nxmutex_unlock(&epf->lock);
+	}
 
-  nxmutex_unlock(&epc->lock);
+	nxmutex_unlock(&epc->lock);
 }
 
 /****************************************************************************
@@ -804,24 +804,26 @@ void pci_epc_linkup(struct pci_epc_ctrl_s *epc) {
  *
  ****************************************************************************/
 
-void pci_epc_linkdown(struct pci_epc_ctrl_s *epc) {
-  struct pci_epf_device_s *epf;
+void pci_epc_linkdown(struct pci_epc_ctrl_s *epc)
+{
+	struct pci_epf_device_s *epf;
 
-  if (epc == NULL) {
-    return;
-  }
+	if (epc == NULL) {
+		return;
+	}
 
-  nxmutex_lock(&epc->lock);
-  dq_for_every_entry(&epc->epf, epf, struct pci_epf_device_s, epc_node) {
-    nxmutex_lock(&epf->lock);
-    if (epf->event_ops && epf->event_ops->link_down) {
-      epf->event_ops->link_down(epf);
-    }
+	nxmutex_lock(&epc->lock);
+	dq_for_every_entry(&epc->epf, epf, struct pci_epf_device_s, epc_node)
+	{
+		nxmutex_lock(&epf->lock);
+		if (epf->event_ops && epf->event_ops->link_down) {
+			epf->event_ops->link_down(epf);
+		}
 
-    nxmutex_unlock(&epf->lock);
-  }
+		nxmutex_unlock(&epf->lock);
+	}
 
-  nxmutex_unlock(&epc->lock);
+	nxmutex_unlock(&epc->lock);
 }
 
 /****************************************************************************
@@ -842,24 +844,26 @@ void pci_epc_linkdown(struct pci_epc_ctrl_s *epc) {
  *
  ****************************************************************************/
 
-void pci_epc_init_notify(struct pci_epc_ctrl_s *epc) {
-  struct pci_epf_device_s *epf;
+void pci_epc_init_notify(struct pci_epc_ctrl_s *epc)
+{
+	struct pci_epf_device_s *epf;
 
-  if (epc == NULL) {
-    return;
-  }
+	if (epc == NULL) {
+		return;
+	}
 
-  nxmutex_lock(&epc->lock);
-  dq_for_every_entry(&epc->epf, epf, struct pci_epf_device_s, epc_node) {
-    nxmutex_lock(&epf->lock);
-    if (epf->event_ops && epf->event_ops->core_init) {
-      epf->event_ops->core_init(epf);
-    }
+	nxmutex_lock(&epc->lock);
+	dq_for_every_entry(&epc->epf, epf, struct pci_epf_device_s, epc_node)
+	{
+		nxmutex_lock(&epf->lock);
+		if (epf->event_ops && epf->event_ops->core_init) {
+			epf->event_ops->core_init(epf);
+		}
 
-    nxmutex_unlock(&epf->lock);
-  }
+		nxmutex_unlock(&epf->lock);
+	}
 
-  nxmutex_unlock(&epc->lock);
+	nxmutex_unlock(&epc->lock);
 }
 
 /****************************************************************************
@@ -880,24 +884,26 @@ void pci_epc_init_notify(struct pci_epc_ctrl_s *epc) {
  *
  ****************************************************************************/
 
-void pci_epc_bme_notify(struct pci_epc_ctrl_s *epc) {
-  struct pci_epf_device_s *epf;
+void pci_epc_bme_notify(struct pci_epc_ctrl_s *epc)
+{
+	struct pci_epf_device_s *epf;
 
-  if (epc == NULL) {
-    return;
-  }
+	if (epc == NULL) {
+		return;
+	}
 
-  nxmutex_lock(&epc->lock);
-  dq_for_every_entry(&epc->epf, epf, struct pci_epf_device_s, epc_node) {
-    nxmutex_lock(&epf->lock);
-    if (epf->event_ops && epf->event_ops->bme) {
-      epf->event_ops->bme(epf);
-    }
+	nxmutex_lock(&epc->lock);
+	dq_for_every_entry(&epc->epf, epf, struct pci_epf_device_s, epc_node)
+	{
+		nxmutex_lock(&epf->lock);
+		if (epf->event_ops && epf->event_ops->bme) {
+			epf->event_ops->bme(epf);
+		}
 
-    nxmutex_unlock(&epf->lock);
-  }
+		nxmutex_unlock(&epf->lock);
+	}
 
-  nxmutex_unlock(&epc->lock);
+	nxmutex_unlock(&epc->lock);
 }
 
 /****************************************************************************
@@ -920,44 +926,44 @@ void pci_epc_bme_notify(struct pci_epc_ctrl_s *epc) {
  *
  ****************************************************************************/
 
-struct pci_epc_ctrl_s *pci_epc_create(FAR const char *name, FAR void *priv,
-                                          void *dma_addr, size_t dma_len,
-                                          const struct pci_epc_ops_s *ops) {
-  struct pci_epc_ctrl_s *epc;
-  size_t len;
+struct pci_epc_ctrl_s *pci_epc_create(FAR const char *name, FAR void *priv, void *dma_addr,
+				      size_t dma_len, const struct pci_epc_ops_s *ops)
+{
+	struct pci_epc_ctrl_s *epc;
+	size_t len;
 
-  if (name == NULL || ops == NULL) {
-    return NULL;
-  }
+	if (name == NULL || ops == NULL) {
+		return NULL;
+	}
 
-  len = strlen(name) + 1;
-  epc = kmm_zalloc(sizeof(*epc) + len);
-  if (epc == NULL) {
-    return NULL;
-  }
+	len = strlen(name) + 1;
+	epc = kmm_zalloc(sizeof(*epc) + len);
+	if (epc == NULL) {
+		return NULL;
+	}
 
-  if (dma_addr != NULL && dma_len != 0) {
-    epc->dmaheap = mm_initialize("pci_dma", dma_addr, dma_len);
-    if (epc->dmaheap == NULL) {
-      pcierr("Create DMA heap error \n");
-      goto free_epc;
-    }
-  }
+	if (dma_addr != NULL && dma_len != 0) {
+		epc->dmaheap = mm_initialize("pci_dma", dma_addr, dma_len);
+		if (epc->dmaheap == NULL) {
+			pcierr("Create DMA heap error \n");
+			goto free_epc;
+		}
+	}
 
-  epc->priv = priv;
-  memcpy(epc->name, name, len);
-  nxmutex_init(&epc->lock);
-  epc->ops = ops;
+	epc->priv = priv;
+	memcpy(epc->name, name, len);
+	nxmutex_init(&epc->lock);
+	epc->ops = ops;
 
-  nxmutex_lock(&g_pci_epc_lock);
-  dq_addlast(&epc->node, &g_pci_epc_device_queue);
-  nxmutex_unlock(&g_pci_epc_lock);
+	nxmutex_lock(&g_pci_epc_lock);
+	dq_addlast(&epc->node, &g_pci_epc_device_queue);
+	nxmutex_unlock(&g_pci_epc_lock);
 
-  return epc;
+	return epc;
 
 free_epc:
-  kmm_free(epc);
-  return NULL;
+	kmm_free(epc);
+	return NULL;
 }
 
 /****************************************************************************
@@ -976,17 +982,18 @@ free_epc:
  *
  ****************************************************************************/
 
-void pci_epc_destroy(struct pci_epc_ctrl_s *epc) {
-  if (epc == NULL) {
-    return;
-  }
+void pci_epc_destroy(struct pci_epc_ctrl_s *epc)
+{
+	if (epc == NULL) {
+		return;
+	}
 
-  nxmutex_lock(&g_pci_epc_lock);
-  dq_rem(&epc->node, &g_pci_epc_device_queue);
-  nxmutex_unlock(&g_pci_epc_lock);
+	nxmutex_lock(&g_pci_epc_lock);
+	dq_rem(&epc->node, &g_pci_epc_device_queue);
+	nxmutex_unlock(&g_pci_epc_lock);
 
-  nxmutex_destroy(&epc->lock);
-  kmm_free(epc);
+	nxmutex_destroy(&epc->lock);
+	kmm_free(epc);
 }
 
 /****************************************************************************
@@ -1006,12 +1013,13 @@ void pci_epc_destroy(struct pci_epc_ctrl_s *epc) {
  *
  ****************************************************************************/
 
-void *pci_epc_dma_alloc(FAR struct pci_epc_ctrl_s *epc, size_t size) {
-  if (epc->dmaheap != NULL) {
-    return mm_malloc(epc->dmaheap, size);
-  } else {
-    return kmm_malloc(size);
-  }
+void *pci_epc_dma_alloc(FAR struct pci_epc_ctrl_s *epc, size_t size)
+{
+	if (epc->dmaheap != NULL) {
+		return mm_malloc(epc->dmaheap, size);
+	} else {
+		return kmm_malloc(size);
+	}
 }
 
 /****************************************************************************
@@ -1032,13 +1040,13 @@ void *pci_epc_dma_alloc(FAR struct pci_epc_ctrl_s *epc, size_t size) {
  *
  ****************************************************************************/
 
-void *pci_epc_dma_memalign(FAR struct pci_epc_ctrl_s *epc, size_t alignment,
-                               size_t size) {
-  if (epc->dmaheap != NULL) {
-    return mm_memalign(epc->dmaheap, alignment, size);
-  } else {
-    return kmm_memalign(alignment, size);
-  }
+void *pci_epc_dma_memalign(FAR struct pci_epc_ctrl_s *epc, size_t alignment, size_t size)
+{
+	if (epc->dmaheap != NULL) {
+		return mm_memalign(epc->dmaheap, alignment, size);
+	} else {
+		return kmm_memalign(alignment, size);
+	}
 }
 
 /****************************************************************************
@@ -1058,10 +1066,11 @@ void *pci_epc_dma_memalign(FAR struct pci_epc_ctrl_s *epc, size_t alignment,
  *
  ****************************************************************************/
 
-void pci_epc_dma_free(struct pci_epc_ctrl_s *epc, FAR void *mem) {
-  if (epc->dmaheap != NULL) {
-    mm_free(epc->dmaheap, mem);
-  } else {
-    kmm_free(mem);
-  }
+void pci_epc_dma_free(struct pci_epc_ctrl_s *epc, FAR void *mem)
+{
+	if (epc->dmaheap != NULL) {
+		mm_free(epc->dmaheap, mem);
+	} else {
+		kmm_free(mem);
+	}
 }

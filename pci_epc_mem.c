@@ -54,18 +54,18 @@
  *
  ****************************************************************************/
 
-static struct pci_epc_mem_s *
-pci_epc_mem_find(struct pci_epc_ctrl_s *epc, uintptr_t phys_addr) {
-  unsigned int i;
+static struct pci_epc_mem_s *pci_epc_mem_find(struct pci_epc_ctrl_s *epc, uintptr_t phys_addr)
+{
+	unsigned int i;
 
-  for (i = 0; i < epc->num_windows; i++) {
-    if (phys_addr >= epc->mem[i].phys_base &&
-        phys_addr < epc->mem[i].phys_base + epc->mem[i].size) {
-      return &epc->mem[i];
-    }
-  }
+	for (i = 0; i < epc->num_windows; i++) {
+		if (phys_addr >= epc->mem[i].phys_base &&
+		    phys_addr < epc->mem[i].phys_base + epc->mem[i].size) {
+			return &epc->mem[i];
+		}
+	}
 
-  return NULL;
+	return NULL;
 }
 
 /****************************************************************************
@@ -91,51 +91,51 @@ pci_epc_mem_find(struct pci_epc_ctrl_s *epc, uintptr_t phys_addr) {
  *
  ****************************************************************************/
 
-int pci_epc_mem_multi_init(struct pci_epc_ctrl_s *epc,
-                           const struct pci_epc_mem_window_s *windows,
-                           unsigned int num_windows) {
-  unsigned int i;
+int pci_epc_mem_multi_init(struct pci_epc_ctrl_s *epc, const struct pci_epc_mem_window_s *windows,
+			   unsigned int num_windows)
+{
+	unsigned int i;
 
-  if (epc == NULL || windows == NULL) {
-    return -EINVAL;
-  }
+	if (epc == NULL || windows == NULL) {
+		return -EINVAL;
+	}
 
-  epc->mem = kmm_calloc(num_windows, sizeof(*epc->mem));
-  if (epc->mem == NULL) {
-    return -ENOMEM;
-  }
+	epc->mem = kmm_calloc(num_windows, sizeof(*epc->mem));
+	if (epc->mem == NULL) {
+		return -ENOMEM;
+	}
 
-  for (i = 0; i < num_windows; i++) {
-    size_t pages = windows[i].size / windows[i].page_size;
-    size_t bitmap_size = BITS_TO_LONGS(pages) * sizeof(long);
+	for (i = 0; i < num_windows; i++) {
+		size_t pages = windows[i].size / windows[i].page_size;
+		size_t bitmap_size = BITS_TO_LONGS(pages) * sizeof(long);
 
-    unsigned long *bitmap = kmm_zalloc(bitmap_size);
-    if (bitmap == NULL) {
-      goto err;
-    }
+		unsigned long *bitmap = kmm_zalloc(bitmap_size);
+		if (bitmap == NULL) {
+			goto err;
+		}
 
-    epc->mem[i].virt_base = windows[i].virt_base;
-    epc->mem[i].phys_base = windows[i].phys_base;
-    epc->mem[i].size = windows[i].size;
-    epc->mem[i].page_size = windows[i].page_size;
-    epc->mem[i].bitmap = bitmap;
-    epc->mem[i].pages = pages;
-    nxmutex_init(&epc->mem[i].lock);
-  }
+		epc->mem[i].virt_base = windows[i].virt_base;
+		epc->mem[i].phys_base = windows[i].phys_base;
+		epc->mem[i].size = windows[i].size;
+		epc->mem[i].page_size = windows[i].page_size;
+		epc->mem[i].bitmap = bitmap;
+		epc->mem[i].pages = pages;
+		nxmutex_init(&epc->mem[i].lock);
+	}
 
-  epc->num_windows = num_windows;
-  return 0;
+	epc->num_windows = num_windows;
+	return 0;
 
 err:
-  while (i-- > 0) {
-    nxmutex_destroy(&epc->mem[i].lock);
-    kmm_free(epc->mem[i].bitmap);
-  }
+	while (i-- > 0) {
+		nxmutex_destroy(&epc->mem[i].lock);
+		kmm_free(epc->mem[i].bitmap);
+	}
 
-  kmm_free(epc->mem);
-  epc->mem = NULL;
+	kmm_free(epc->mem);
+	epc->mem = NULL;
 
-  return -ENOMEM;
+	return -ENOMEM;
 }
 
 /****************************************************************************
@@ -157,16 +157,17 @@ err:
  *
  ****************************************************************************/
 
-int pci_epc_mem_init(struct pci_epc_ctrl_s *epc, FAR void *virt,
-                     uintptr_t phys, size_t size, size_t page_size) {
-  struct pci_epc_mem_window_s window;
+int pci_epc_mem_init(struct pci_epc_ctrl_s *epc, FAR void *virt, uintptr_t phys, size_t size,
+		     size_t page_size)
+{
+	struct pci_epc_mem_window_s window;
 
-  window.virt_base = virt;
-  window.phys_base = phys;
-  window.size = size;
-  window.page_size = page_size;
+	window.virt_base = virt;
+	window.phys_base = phys;
+	window.size = size;
+	window.page_size = page_size;
 
-  return pci_epc_mem_multi_init(epc, &window, 1);
+	return pci_epc_mem_multi_init(epc, &window, 1);
 }
 
 /****************************************************************************
@@ -186,21 +187,22 @@ int pci_epc_mem_init(struct pci_epc_ctrl_s *epc, FAR void *virt,
  *
  ****************************************************************************/
 
-void pci_epc_mem_exit(struct pci_epc_ctrl_s *epc) {
-  unsigned int i;
+void pci_epc_mem_exit(struct pci_epc_ctrl_s *epc)
+{
+	unsigned int i;
 
-  if (epc->num_windows == 0) {
-    return;
-  }
+	if (epc->num_windows == 0) {
+		return;
+	}
 
-  for (i = 0; i < epc->num_windows; i++) {
-    nxmutex_destroy(&epc->mem[i].lock);
-    kmm_free(epc->mem[i].bitmap);
-  }
+	for (i = 0; i < epc->num_windows; i++) {
+		nxmutex_destroy(&epc->mem[i].lock);
+		kmm_free(epc->mem[i].bitmap);
+	}
 
-  kmm_free(epc->mem);
-  epc->mem = NULL;
-  epc->num_windows = 0;
+	kmm_free(epc->mem);
+	epc->mem = NULL;
+	epc->num_windows = 0;
 }
 
 /****************************************************************************
@@ -222,26 +224,26 @@ void pci_epc_mem_exit(struct pci_epc_ctrl_s *epc) {
  *
  ****************************************************************************/
 
-void *pci_epc_mem_alloc_addr(FAR struct pci_epc_ctrl_s *epc,
-                                 uintptr_t *phys, size_t size) {
-  unsigned int i;
+void *pci_epc_mem_alloc_addr(FAR struct pci_epc_ctrl_s *epc, uintptr_t *phys, size_t size)
+{
+	unsigned int i;
 
-  for (i = 0; i < epc->num_windows; i++) {
-    struct pci_epc_mem_s *mem = &epc->mem[i];
-    size_t pages = div_round_up(size, mem->page_size);
-    size_t pageno;
+	for (i = 0; i < epc->num_windows; i++) {
+		struct pci_epc_mem_s *mem = &epc->mem[i];
+		size_t pages = div_round_up(size, mem->page_size);
+		size_t pageno;
 
-    nxmutex_lock(&mem->lock);
-    pageno = bitmap_find_free_region(mem->bitmap, mem->pages, pages);
-    nxmutex_unlock(&mem->lock);
+		nxmutex_lock(&mem->lock);
+		pageno = bitmap_find_free_region(mem->bitmap, mem->pages, pages);
+		nxmutex_unlock(&mem->lock);
 
-    if (pageno != mem->pages) {
-      *phys = mem->phys_base + pageno * mem->page_size;
-      return mem->virt_base + pageno * mem->page_size;
-    }
-  }
+		if (pageno != mem->pages) {
+			*phys = mem->phys_base + pageno * mem->page_size;
+			return mem->virt_base + pageno * mem->page_size;
+		}
+	}
 
-  return NULL;
+	return NULL;
 }
 
 /****************************************************************************
@@ -262,22 +264,22 @@ void *pci_epc_mem_alloc_addr(FAR struct pci_epc_ctrl_s *epc,
  *
  ****************************************************************************/
 
-void pci_epc_mem_free_addr(struct pci_epc_ctrl_s *epc, uintptr_t phys_addr,
-                           size_t size) {
-  struct pci_epc_mem_s *mem;
-  uintptr_t pageno;
-  size_t pages;
+void pci_epc_mem_free_addr(struct pci_epc_ctrl_s *epc, uintptr_t phys_addr, size_t size)
+{
+	struct pci_epc_mem_s *mem;
+	uintptr_t pageno;
+	size_t pages;
 
-  mem = pci_epc_mem_find(epc, phys_addr);
-  if (mem == NULL) {
-    pcierr("Failed to get matching window\n");
-    return;
-  }
+	mem = pci_epc_mem_find(epc, phys_addr);
+	if (mem == NULL) {
+		pcierr("Failed to get matching window\n");
+		return;
+	}
 
-  pageno = (phys_addr - mem->phys_base) / mem->page_size;
-  pages = div_round_up(size, mem->page_size);
+	pageno = (phys_addr - mem->phys_base) / mem->page_size;
+	pages = div_round_up(size, mem->page_size);
 
-  nxmutex_lock(&mem->lock);
-  bitmap_release_region(mem->bitmap, pageno, pages);
-  nxmutex_unlock(&mem->lock);
+	nxmutex_lock(&mem->lock);
+	bitmap_release_region(mem->bitmap, pageno, pages);
+	nxmutex_unlock(&mem->lock);
 }

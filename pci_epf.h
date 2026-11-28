@@ -61,16 +61,16 @@
  */
 
 struct pci_epf_header_s {
-  uint16_t vendorid;
-  uint16_t deviceid;
-  uint8_t revid;
-  uint8_t progif_code;
-  uint8_t subclass_code;
-  uint8_t baseclass_code;
-  uint8_t cache_line_size;
-  uint8_t interrupt_pin;
-  uint16_t subsys_vendor_id;
-  uint16_t subsys_id;
+	uint16_t vendorid;
+	uint16_t deviceid;
+	uint8_t revid;
+	uint8_t progif_code;
+	uint8_t subclass_code;
+	uint8_t baseclass_code;
+	uint8_t cache_line_size;
+	uint8_t interrupt_pin;
+	uint16_t subsys_vendor_id;
+	uint16_t subsys_id;
 };
 
 /* struct pci_epf_bar_s - Represents the BAR of EPF device
@@ -83,16 +83,16 @@ struct pci_epf_header_s {
  */
 
 struct pci_epf_bar_s {
-  uintptr_t phys_addr;
-  void *addr;
-  size_t size;
-  int barno;
-  int flags;
+	uintptr_t phys_addr;
+	void *addr;
+	size_t size;
+	int barno;
+	int flags;
 };
 
 struct pci_epf_device_id_s {
-  char name[32];
-  unsigned long driver_data;
+	char name[32];
+	unsigned long driver_data;
 };
 
 /* struct pci_epf_device_s - Represents the PCI EPF device
@@ -116,26 +116,26 @@ struct pci_epf_device_id_s {
  */
 
 struct pci_epf_device_s {
-  const char *name;
-  const char *epc_name;
-  struct pci_epf_header_s *header;
-  struct pci_epf_bar_s bar[PCI_STD_NUM_BARS];
-  uint8_t msi_interrupts;
-  uint16_t msix_interrupts;
-  uint8_t funcno;
+	const char *name;
+	const char *epc_name;
+	struct pci_epf_header_s *header;
+	struct pci_epf_bar_s bar[PCI_STD_NUM_BARS];
+	uint8_t msi_interrupts;
+	uint16_t msix_interrupts;
+	uint8_t funcno;
 
-  struct pci_epc_ctrl_s *epc;
-  struct pci_epf_driver_s *driver;
-  const struct pci_epf_device_id_s *id;
-  dq_entry_t node;
-  dq_entry_t epc_node;
+	struct pci_epc_ctrl_s *epc;
+	struct pci_epf_driver_s *driver;
+	const struct pci_epf_device_id_s *id;
+	dq_entry_t node;
+	dq_entry_t epc_node;
 
-  /* Mutex to protect against concurrent access of pci_epf_ops_s */
+	/* Mutex to protect against concurrent access of pci_epf_ops_s */
 
-  mutex_t lock;
-  bool is_bound;
-  const struct pci_epc_event_ops_s *event_ops;
-  void *priv;
+	mutex_t lock;
+	bool is_bound;
+	const struct pci_epc_event_ops_s *event_ops;
+	void *priv;
 };
 
 /* struct pci_epf_ops_s - Set of function pointers for performing EPF
@@ -147,8 +147,8 @@ struct pci_epf_device_s {
  */
 
 struct pci_epf_ops_s {
-  int (*bind)(struct pci_epf_device_s *epf);
-  void (*unbind)(struct pci_epf_device_s *epf);
+	int (*bind)(struct pci_epf_device_s *epf);
+	void (*unbind)(struct pci_epf_device_s *epf);
 };
 
 /* struct pci_epc_event_ops_s - Callbacks for capturing the EPC events
@@ -160,10 +160,10 @@ struct pci_epf_ops_s {
  */
 
 struct pci_epc_event_ops_s {
-  int (*core_init)(struct pci_epf_device_s *epf);
-  int (*link_up)(struct pci_epf_device_s *epf);
-  int (*link_down)(struct pci_epf_device_s *epf);
-  int (*bme)(struct pci_epf_device_s *epf);
+	int (*core_init)(struct pci_epf_device_s *epf);
+	int (*link_up)(struct pci_epf_device_s *epf);
+	int (*link_down)(struct pci_epf_device_s *epf);
+	int (*bme)(struct pci_epf_device_s *epf);
 };
 
 /* struct pci_epf_driver_s - Represents the PCI EPF driver
@@ -178,12 +178,12 @@ struct pci_epc_event_ops_s {
  */
 
 struct pci_epf_driver_s {
-  int (*probe)(struct pci_epf_device_s *epf);
-  void (*remove)(struct pci_epf_device_s *epf);
+	int (*probe)(struct pci_epf_device_s *epf);
+	void (*remove)(struct pci_epf_device_s *epf);
 
-  dq_entry_t node;
-  const struct pci_epf_ops_s *ops;
-  const struct pci_epf_device_id_s *id_table;
+	dq_entry_t node;
+	const struct pci_epf_ops_s *ops;
+	const struct pci_epf_device_id_s *id_table;
 };
 
 /* struct pci_epf_msix_tbl_s - Represents the MSIX table entry structure
@@ -196,9 +196,9 @@ struct pci_epf_driver_s {
  */
 
 struct pci_epf_msix_tbl_s {
-  uint64_t msg_addr;
-  uint32_t msg_data;
-  uint32_t vector_ctrl;
+	uint64_t msg_addr;
+	uint32_t msg_data;
+	uint32_t vector_ctrl;
 };
 
 /****************************************************************************
@@ -293,8 +293,7 @@ int pci_epf_unregister_driver(struct pci_epf_driver_s *drv);
  *
  ****************************************************************************/
 
-void *pci_epf_alloc_space(FAR struct pci_epf_device_s *epf, int barno,
-                              size_t size, size_t align);
+void *pci_epf_alloc_space(FAR struct pci_epf_device_s *epf, int barno, size_t size, size_t align);
 
 /****************************************************************************
  * Name: pci_epf_free_space
@@ -314,7 +313,6 @@ void *pci_epf_alloc_space(FAR struct pci_epf_device_s *epf, int barno,
  *
  ****************************************************************************/
 
-void pci_epf_free_space(struct pci_epf_device_s *epf, int barno,
-                        void *addr);
+void pci_epf_free_space(struct pci_epf_device_s *epf, int barno, void *addr);
 
 #endif /* __INCLUDE_NUTTX_PCI_PCI_EPF_H */
