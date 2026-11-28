@@ -1,10 +1,7 @@
-/*
- * Copyright The Zephyr Project Contributors
- *
+/**
  * SPDX-License-Identifier: Apache-2.0
  *
  * Ported from NuttX include/nuttx/pci/pci_epc.h
- * (commit 43d9de6f97055eec11234a69cf5641a811f7847c).
  */
 
 /**
@@ -56,6 +53,14 @@ struct pcie_epc_features_s {
 	unsigned int msi_capable: 1;
 	/** Indicate if the endpoint function has MSI-X capability */
 	unsigned int msix_capable: 1;
+	/** Bitmap to indicate reserved BAR unavailable to function driver */
+	uint8_t bar_reserved;
+	/** Bitmap to indicate fixed 64bit BARs */
+	uint8_t bar_fixed_64bit;
+	/** Array specifying the size supported by each BAR */
+	uint64_t bar_fixed_size[PCI_STD_NUM_BARS];
+	/** Alignment size required for BAR buffer allocation */
+	size_t align;
 	/** Indicate if pcie_epc_add_capability() is supported */
 	unsigned int capability_writable: 1;
 	/** Supports ordered BAR requests. A controller with legacy interrupts
@@ -67,14 +72,6 @@ struct pcie_epc_features_s {
 	 *  pcie_epc_bar_access_get().
 	 */
 	unsigned int bar_access_notifier: 1;
-	/** Bitmap to indicate reserved BAR unavailable to function driver */
-	uint8_t bar_reserved;
-	/** Bitmap to indicate fixed 64bit BARs */
-	uint8_t bar_fixed_64bit;
-	/** Array specifying the size supported by each BAR */
-	uint64_t bar_fixed_size[PCI_STD_NUM_BARS];
-	/** Alignment size required for BAR buffer allocation */
-	size_t align;
 };
 
 /** @brief One host access to a software-serviced BAR. */
@@ -103,13 +100,7 @@ struct pcie_epc_bar_access {
  */
 __subsystem struct pcie_epc_driver_api {
 	/** Ops to populate configuration space header */
-	int (*write_header)(const struct device *dev, uint8_t funcno,
-			    struct pcie_epf_header_s *hdr);
-	/** Ops to append a capability to the capability list of a function */
-	int (*add_capability)(const struct device *dev, uint8_t funcno, uint8_t id,
-			      const void *body, size_t len);
-	/** Ops to remove the capabilities added with add_capability */
-	void (*clear_capabilities)(const struct device *dev, uint8_t funcno);
+	int (*write_header)(const struct device *dev, uint8_t funcno, struct pcie_epf_header_s *hdr);
 	/** Ops to configure the BAR */
 	int (*set_bar)(const struct device *dev, uint8_t funcno, struct pcie_epf_bar_s *bar);
 	/** Ops to reset the BAR */
@@ -149,6 +140,10 @@ __subsystem struct pcie_epc_driver_api {
 	int (*stop)(const struct device *dev);
 	/** Ops to get the features supported by the EPC */
 	const struct pcie_epc_features_s *(*get_features)(const struct device *dev, uint8_t funcno);
+	/** Ops to transfer data between mapped Host memory and device memory with "System DMA" */
+	int (*dma_xfer)(const struct device *dev, uintptr_t mapped_addr, uintptr_t local_addr,
+			uint32_t size, bool fromdev);
+
 	/** Enable software handling of host accesses to a BAR */
 	int (*bar_access_enable)(const struct device *dev, uint8_t funcno, uint8_t bar,
 				 bool enable);
@@ -161,12 +156,11 @@ __subsystem struct pcie_epc_driver_api {
 	/** Set the level of the legacy interrupt */
 	int (*set_legacy_irq)(const struct device *dev, uint8_t funcno, bool asserted);
 
-	/** Ops to transfer data between mapped Host memory and device memory
-	 *  with "System DMA"
-	 */
-	int (*dma_xfer)(const struct device *dev, uintptr_t mapped_addr, uintptr_t local_addr,
-			uint32_t size, bool fromdev);
-};
+	/** Ops to append a capability to the capability list of a function */
+	int (*add_capability)(const struct device *dev, uint8_t funcno, uint8_t id,
+			      const void *body, size_t len);
+	/** Ops to remove the capabilities added with add_capability */
+	void (*clear_capabilities)(const struct device *dev, uint8_t funcno);};
 
 /**
  * @brief Enable or disable software servicing of a BAR
@@ -308,10 +302,10 @@ struct pcie_epc_ctrl_s {
 
 	/** Mutex to protect against concurrent access of EP controller */
 	struct k_mutex lock;
-	/** Protects the list of endpoint functions against ISR context */
-	struct k_spinlock epf_lock;
 	/** Bitmap to manage physical function number */
 	unsigned long funcno_map;
+	/** Protects the list of endpoint functions against ISR context */
+	struct k_spinlock epf_lock;
 	/** Indicates if the PCI link has been started */
 	bool started;
 };
@@ -322,10 +316,8 @@ struct pcie_epc_ctrl_s {
  * Invoke to get the next unreserved BAR starting from @p barno that can be
  * used for endpoint function.
  *
- * @param epc_features pcie_epc_features_s structure that holds the reserved
- *                     bar bitmap
- * @param barno        The starting BAR number from where unreserved BAR
- *                     should be searched
+ * @param epc_features pcie_epc_features_s structure that holds the reserved bar bitmap
+ * @param barno        The starting BAR number from where unreserved BAR should be searched
  *
  * @return BAR number on success, negative errno on failure
  */
@@ -510,8 +502,7 @@ void pcie_epc_unmap_addr(const struct device *dev, uint8_t funcno, uintptr_t phy
  * @param dev       The EPC device on which address is allocated
  * @param funcno    The physical endpoint function number in the EPC device
  * @param phys_addr Physical address of the local system
- * @param pci_addr  PCI address to which the physical address should be
- *                  mapped
+ * @param pci_addr  PCI address to which the physical address should be mapped
  * @param size      The size of the allocation
  *
  * @retval 0 Success
@@ -665,47 +656,6 @@ void pcie_epc_init_notify(const struct device *dev);
 void pcie_epc_bme_notify(const struct device *dev);
 
 /**
- * @brief Append a capability to the capability list of a function
- *
- * The EPC device places the capability and links it into the list, after
- * the capabilities it manages itself, such as MSI and MSI-X. The
- * capabilities added to a function are removed when its EPF device is
- * removed. Not every EPC device can describe capabilities, see
- * @ref pcie_epc_features_s::capability_writable.
- *
- * @param dev    The EPC device
- * @param funcno The function the capability belongs to
- * @param id     The capability ID, for example PCI_CAP_ID_VNDR
- * @param body   The capability without its first two bytes, the ID and the
- *               offset of the next capability, which the EPC device fills
- * @param len    The length of body in bytes
- *
- * @retval 0 Success
- * @retval -EINVAL Invalid argument
- * @retval -EBUSY The link has been started
- * @retval -ENOSPC The capability does not fit in the configuration space
- * @retval -ENOTSUP The EPC device cannot add capabilities
- */
-int pcie_epc_add_capability(const struct device *dev, uint8_t funcno, uint8_t id, const void *body,
-			    size_t len);
-
-/**
- * @brief Notify the EPF device of a host access to a software-serviced BAR
- *
- * Invokes the bar_access callback of the EPF device bound to the function,
- * in the context of the caller with the EPF list spinlock held. Can be
- * called from an ISR. The callback must not block or call EPC APIs; defer
- * processing to a thread. Removal waits for this callback to return.
- * Notifications can
- * coalesce: after one, the function retrieves accesses with
- * pcie_epc_bar_access_get() until none is left.
- *
- * @param dev    The EPC device that received the access
- * @param funcno The function the BAR belongs to
- */
-void pcie_epc_bar_access_notify(const struct device *dev, uint8_t funcno);
-
-/**
  * @brief Initialize the EPC control structure of an EPC device
  *
  * Invoke from the init function of the EPC driver to initialize the control
@@ -819,8 +769,51 @@ void pcie_epc_dma_free(const struct device *dev, void *mem);
  * @}
  */
 
+/**
+ * @brief Append a capability to the capability list of a function
+ *
+ * The EPC device places the capability and links it into the list, after
+ * the capabilities it manages itself, such as MSI and MSI-X. The
+ * capabilities added to a function are removed when its EPF device is
+ * removed. Not every EPC device can describe capabilities, see
+ * @ref pcie_epc_features_s::capability_writable.
+ *
+ * @param dev    The EPC device
+ * @param funcno The function the capability belongs to
+ * @param id     The capability ID, for example PCI_CAP_ID_VNDR
+ * @param body   The capability without its first two bytes, the ID and the
+ *               offset of the next capability, which the EPC device fills
+ * @param len    The length of body in bytes
+ *
+ * @retval 0 Success
+ * @retval -EINVAL Invalid argument
+ * @retval -EBUSY The link has been started
+ * @retval -ENOSPC The capability does not fit in the configuration space
+ * @retval -ENOTSUP The EPC device cannot add capabilities
+ */
+int pcie_epc_add_capability(const struct device *dev, uint8_t funcno, uint8_t id, const void *body,
+			    size_t len);
+
+/**
+ * @brief Notify the EPF device of a host access to a software-serviced BAR
+ *
+ * Invokes the bar_access callback of the EPF device bound to the function,
+ * in the context of the caller with the EPF list spinlock held. Can be
+ * called from an ISR. The callback must not block or call EPC APIs; defer
+ * processing to a thread. Removal waits for this callback to return.
+ * Notifications can
+ * coalesce: after one, the function retrieves accesses with
+ * pcie_epc_bar_access_get() until none is left.
+ *
+ * @param dev    The EPC device that received the access
+ * @param funcno The function the BAR belongs to
+ */
+void pcie_epc_bar_access_notify(const struct device *dev, uint8_t funcno);
+
+
 #ifdef __cplusplus
 }
 #endif
 
 #endif /* ZEPHYR_INCLUDE_DRIVERS_PCIE_ENDPOINT_PCIE_EPC_H_ */
+
