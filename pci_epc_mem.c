@@ -1,5 +1,5 @@
 /****************************************************************************
- * drivers/pci/pci_epc_mem.c
+ * drivers/pci/pcie_epc_mem.c
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -35,26 +35,7 @@
 #include <nuttx/lib/math32.h>
 #include <nuttx/pci/pci_epc.h>
 
-/****************************************************************************
- * Private Functions
- ****************************************************************************/
-
-/****************************************************************************
- * Name: pci_epc_mem_find
- *
- * Description:
- *   Get the matching memory window
- *
- * Input Parameters:
- *   epc       - The EPC device
- *   phys_addr - Virtual address alloced to be matched
- *
- * Returned Value:
- *   Memory window alloced if success, NULL if failed
- *
- ****************************************************************************/
-
-static struct pci_epc_mem_s *pci_epc_mem_find(struct pci_epc_ctrl_s *epc, uintptr_t phys_addr)
+static struct pcie_epc_mem_s *pcie_epc_mem_find(const struct device *dev, uintptr_t phys_addr)
 {
 	unsigned int i;
 
@@ -68,30 +49,7 @@ static struct pci_epc_mem_s *pci_epc_mem_find(struct pci_epc_ctrl_s *epc, uintpt
 	return NULL;
 }
 
-/****************************************************************************
- * Public Functions
- ****************************************************************************/
-
-/****************************************************************************
- * Name: pci_epc_mem_multi_init
- *
- * Description:
- *   This function is used to initialize the pci_epc_mem_s structure.
- *
- *   Invoke to initialize the pci_epc_mem_s structure used by the
- * endpoint functions to allocate mapped PCI address.
- *
- * Input Parameters:
- *   epc         - The EPC device that invoked pci_epc_mem_init
- *   windows     - Pointer to windows supported by the device
- *   num_windows - Number of windows device supports
- *
- * Returned Value:
- *   0 if success, negative if failed
- *
- ****************************************************************************/
-
-int pci_epc_mem_multi_init(struct pci_epc_ctrl_s *epc, const struct pci_epc_mem_window_s *windows,
+int pcie_epc_mem_multi_init(struct pcie_epc_ctrl_s *epc, const struct pcie_epc_mem_window_s *windows,
 			   unsigned int num_windows)
 {
 	unsigned int i;
@@ -138,56 +96,20 @@ err:
 	return -ENOMEM;
 }
 
-/****************************************************************************
- * Name: pci_epc_mem_init
- *
- * Description:
- *   This function is used to initialize the PCI endpoint controller memory
- * space.
- *
- * Input Parameters:
- *   epc       - PCI EPC device
- *   virt      - The virtual base address of the PCI address window
- *   phys      - The phys base address of the PCI address window
- *   size      - The PCI window size
- *   page_size - Size of each window page
- *
- * Returned Value:
- *   0 if success, negative if failed
- *
- ****************************************************************************/
-
-int pci_epc_mem_init(struct pci_epc_ctrl_s *epc, FAR void *virt, uintptr_t phys, size_t size,
+int pcie_epc_mem_init(const struct device *dev, void *virt, uintptr_t phys, size_t size,
 		     size_t page_size)
 {
-	struct pci_epc_mem_window_s window;
+	struct pcie_epc_mem_window_s window;
 
 	window.virt_base = virt;
 	window.phys_base = phys;
 	window.size = size;
 	window.page_size = page_size;
 
-	return pci_epc_mem_multi_init(epc, &window, 1);
+	return pcie_epc_mem_multi_init(epc, &window, 1);
 }
 
-/****************************************************************************
- * Name: pci_epc_mem_exit
- *
- * Description:
- *   This function is used to cleanup the pci_epc_mem_s structure.
- *
- * Invoke to cleanup the pci_epc_mem_s structure allocated in
- * pci_epc_mem_init().
- *
- * Input Parameters:
- *   epc - EPC device that invoked pci_epc_mem_exit
- *
- * Returned Value:
- *   None
- *
- ****************************************************************************/
-
-void pci_epc_mem_exit(struct pci_epc_ctrl_s *epc)
+void pcie_epc_mem_exit(const struct device *dev)
 {
 	unsigned int i;
 
@@ -205,31 +127,12 @@ void pci_epc_mem_exit(struct pci_epc_ctrl_s *epc)
 	epc->num_windows = 0;
 }
 
-/****************************************************************************
- * Name: pci_epc_mem_alloc_addr
- *
- * Description:
- *   Allocate memory address from EPC addr space
- *
- *   Invoke to allocate memory address from the EPC address space. This
- * is usually done to map the remote RC address into the local system.
- *
- * Input Parameters:
- *   epc   - The EPC device on which memory has to be allocated
- *   phys  - The virtual addr
- *   size  - The size of the address space that has to be allocated
- *
- * Returned Value:
- *   The memory address alloced if success, NULL if failed
- *
- ****************************************************************************/
-
-void *pci_epc_mem_alloc_addr(FAR struct pci_epc_ctrl_s *epc, uintptr_t *phys, size_t size)
+void *pcie_epc_mem_alloc_addr(const struct device *dev, uintptr_t *phys, size_t size)
 {
 	unsigned int i;
 
 	for (i = 0; i < epc->num_windows; i++) {
-		struct pci_epc_mem_s *mem = &epc->mem[i];
+		struct pcie_epc_mem_s *mem = &epc->mem[i];
 		size_t pages = div_round_up(size, mem->page_size);
 		size_t pageno;
 
@@ -246,31 +149,13 @@ void *pci_epc_mem_alloc_addr(FAR struct pci_epc_ctrl_s *epc, uintptr_t *phys, si
 	return NULL;
 }
 
-/****************************************************************************
- * Name: pci_epc_mem_free_addr
- *
- * Description:
- *   Free the allocated memory address.
- *
- *   Invoke to free the memory allocated using pci_epc_mem_alloc_addr.
- *
- * Input Parameters:
- *   epc       - The EPC device on which memory was allocated
- *   phys_addr - The allocated virtual address
- *   size      - The size of the allocated address space
- *
- * Returned Value:
- *   None
- *
- ****************************************************************************/
-
-void pci_epc_mem_free_addr(struct pci_epc_ctrl_s *epc, uintptr_t phys_addr, size_t size)
+void pcie_epc_mem_free_addr(const struct device *dev, uintptr_t phys_addr, size_t size)
 {
-	struct pci_epc_mem_s *mem;
+	struct pcie_epc_mem_s *mem;
 	uintptr_t pageno;
 	size_t pages;
 
-	mem = pci_epc_mem_find(epc, phys_addr);
+	mem = pcie_epc_mem_find(epc, phys_addr);
 	if (mem == NULL) {
 		pcierr("Failed to get matching window\n");
 		return;
