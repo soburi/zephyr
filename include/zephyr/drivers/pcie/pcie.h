@@ -469,12 +469,16 @@ extern bool pcie_connect_dynamic_irq(pcie_bdf_t bdf,
  * the high-order bits (and is, thus, not a BAR itself).
  */
 
+#define PCIE_CONF_BAR_COUNT	6	/* number of standard BARs */
 #define PCIE_CONF_BAR0		4U
 #define PCIE_CONF_BAR1		5U
 #define PCIE_CONF_BAR2		6U
 #define PCIE_CONF_BAR3		7U
 #define PCIE_CONF_BAR4		8U
 #define PCIE_CONF_BAR5		9U
+
+#define PCIE_CONF_BAR_MEM_TYPE_32	0U
+#define PCIE_CONF_BAR_MEM_TYPE_64	0x4U
 
 #define PCIE_CONF_BAR_IO(w)		(((w) & 0x00000001U) == 0x00000001U)
 #define PCIE_CONF_BAR_MEM(w)		(((w) & 0x00000001U) != 0x00000001U)
@@ -483,6 +487,9 @@ extern bool pcie_connect_dynamic_irq(pcie_bdf_t bdf,
 #define PCIE_CONF_BAR_IO_ADDR(w)	((w) & ~0x3UL)
 #define PCIE_CONF_BAR_FLAGS(w)		((w) & 0xfUL)
 #define PCIE_CONF_BAR_NONE		0U
+
+/** Size of an MSI-X table entry in bytes. */
+#define PCIE_MSIR_TABLE_ENTRY_SIZE	16
 
 #define PCIE_CONF_BAR_INVAL		0xFFFFFFF0U
 #define PCIE_CONF_BAR_INVAL64		0xFFFFFFFFFFFFFFF0UL

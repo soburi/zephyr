@@ -187,7 +187,6 @@ extern bool pcie_is_msi(pcie_bdf_t bdf);
 #define PCIE_MSIX_MCR_FMASK		0x40000000U /* Function Mask */
 #define PCIE_MSIX_MCR_TSIZE		0x07FF0000U /* Table size mask */
 #define PCIE_MSIX_MCR_TSIZE_SHIFT	16
-#define PCIE_MSIR_TABLE_ENTRY_SIZE	16
 
 #define PCIE_MSIX_TR			1U
 #define PCIE_MSIX_TR_BIR		0x00000007U /* Table BIR mask */
