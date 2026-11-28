@@ -101,10 +101,10 @@ struct pcie_epf_device_s {
 
 	/** Indicates if bind notification to function driver has been invoked */
 	bool is_bound;
-	/** Set of function pointers for performing EPF operations */
-	const struct pcie_epf_ops_s *ops;
 	/** Callbacks for capturing the EPC events */
 	const struct pcie_epc_event_ops_s *event_ops;
+	/** Set of function pointers for performing EPF operations */
+	const struct pcie_epf_ops_s *ops;
 };
 
 /**
