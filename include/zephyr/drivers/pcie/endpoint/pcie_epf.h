@@ -135,10 +135,6 @@ struct pcie_epc_event_ops_s {
 	void (*link_down)(struct pcie_epf_device_s *epf);
 	/** Callback for the EPC BME (Bus Master Enable) event */
 	void (*bme)(struct pcie_epf_device_s *epf);
-	/** Callback for a host access waiting on a software-serviced BAR;
-	 *  retrieve the access with pcie_epc_bar_access_get() in a thread.
-	 */
-	void (*bar_access)(struct pcie_epf_device_s *epf);
 };
 
 /**

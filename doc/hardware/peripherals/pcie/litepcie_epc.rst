@@ -9,16 +9,10 @@ It requires the Tang Mega 138K Pro target's ``--with-pcie-epc`` option;
 the CSR interface v1 is not supported.
 
 The controller supports one function and one 32-bit, non-prefetchable BAR0
-of 1 MiB. The function either supplies a physically contiguous BAR buffer of
-that size, which the controller accesses as a bus master, or services the
-host accesses itself with :c:func:`pcie_epc_bar_access_enable`. A BAR buffer
-of that size must be uncached, or the application must maintain cache
-coherence with host accesses. A smaller buffer is instead serviced by a
-driver thread, which copies each host access to and from it every
-:kconfig:option:`CONFIG_PCIE_EPC_LITEPCIE_BAR_POLL_US`; the host sees it at the
-start of BAR0, writes beyond it are dropped and reads beyond it return
-zeros. Such a buffer can sit anywhere the CPU reaches. Configure the BAR
-before starting the controller. Stop the controller before changing or
+of 1 MiB. The function supplies a physically contiguous BAR buffer of that
+size, which the controller accesses as a bus master. A BAR buffer of that
+size must be uncached, or the application must maintain cache
+coherence with host accesses. Configure the BAR before starting the controller. Stop the controller before changing or
 releasing the buffer.
 
 :kconfig:option:`CONFIG_PCIE_EPC_LITEPCIE_DMA_HEAP_SIZE` gives the controller a
@@ -55,10 +49,7 @@ For the DDR AE350 build with SPI flash, JTAG and UART2, the devicetree node is::
 
 Enable ``CONFIG_PCIE_EPC``. Verify the addresses against ``csr.csv`` for each
 bitstream, since other peripherals can change CSR allocation. The second
-``reg`` entry is the ``pcie_outbound`` memory region. With an ``interrupts``
-property, the controller notifies the function of each host access to a BAR
-it services; without it the function polls. The interrupt is the
-``pcie_epc_interrupt`` user interrupt of the AE350, as a source of its PLIC.
+``reg`` entry is the ``pcie_outbound`` memory region.
 
 The CSR block starts with the control, BAR0 CPU base, BAR0 size and link
 status words. Control bit 0 releases the PHY and endpoint reset; bit 1 enables
@@ -77,5 +68,3 @@ TLP interface frequency.
 
 The sample at ``samples/drivers/litepcie_epc`` demonstrates binding a shared
 BAR function to the controller and includes a Linux host checker.
-The sample at ``samples/drivers/pcie_epf_test`` runs the PCI endpoint test
-function on the controller, for the Linux ``pci_endpoint_test`` driver.

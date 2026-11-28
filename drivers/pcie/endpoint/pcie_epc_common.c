@@ -28,98 +28,6 @@ static inline const struct pcie_epc_driver_api *pcie_epc_api(const struct device
 	return DEVICE_API_GET(pcie_epc, dev);
 }
 
-int pcie_epc_bar_access_enable(const struct device *dev, uint8_t funcno,
-			uint8_t bar, bool enable)
-{
-	struct pcie_epc_ctrl_s *epc;
-	int ret;
-
-	if (dev == NULL || bar >= PCI_STD_NUM_BARS) {
-		return -EINVAL;
-	}
-	if (!pcie_epc_funcno_valid(dev, funcno)) {
-		return -EINVAL;
-	}
-	if (pcie_epc_api(dev)->bar_access_enable == NULL) {
-		return -ENOTSUP;
-	}
-	epc = dev->data;
-	k_mutex_lock(&epc->lock, K_FOREVER);
-	if (epc->started) {
-		k_mutex_unlock(&epc->lock);
-		return -EBUSY;
-	}
-	ret = pcie_epc_api(dev)->bar_access_enable(dev, funcno, bar, enable);
-	k_mutex_unlock(&epc->lock);
-	return ret;
-}
-
-int pcie_epc_bar_access_get(const struct device *dev, uint8_t funcno,
-			struct pcie_epc_bar_access *access)
-{
-	struct pcie_epc_ctrl_s *epc;
-	int ret;
-
-	if (dev == NULL || access == NULL) {
-		return -EINVAL;
-	}
-	if (!pcie_epc_funcno_valid(dev, funcno)) {
-		return -EINVAL;
-	}
-	if (pcie_epc_api(dev)->bar_access_get == NULL) {
-		return -ENOTSUP;
-	}
-	epc = dev->data;
-	k_mutex_lock(&epc->lock, K_FOREVER);
-	ret = pcie_epc_api(dev)->bar_access_get(dev, funcno, access);
-	k_mutex_unlock(&epc->lock);
-	return ret;
-}
-
-int pcie_epc_bar_access_complete(const struct device *dev, uint8_t funcno,
-			const struct pcie_epc_bar_access *access, int status)
-{
-	struct pcie_epc_ctrl_s *epc;
-	int ret;
-
-	if (dev == NULL || access == NULL) {
-		return -EINVAL;
-	}
-	if (!pcie_epc_funcno_valid(dev, funcno)) {
-		return -EINVAL;
-	}
-	if (pcie_epc_api(dev)->bar_access_complete == NULL) {
-		return -ENOTSUP;
-	}
-	epc = dev->data;
-	k_mutex_lock(&epc->lock, K_FOREVER);
-	ret = pcie_epc_api(dev)->bar_access_complete(dev, funcno, access, status);
-	k_mutex_unlock(&epc->lock);
-	return ret;
-}
-
-int pcie_epc_set_legacy_irq(const struct device *dev, uint8_t funcno,
-			bool asserted)
-{
-	struct pcie_epc_ctrl_s *epc;
-	int ret;
-
-	if (dev == NULL) {
-		return -EINVAL;
-	}
-	if (!pcie_epc_funcno_valid(dev, funcno)) {
-		return -EINVAL;
-	}
-	if (pcie_epc_api(dev)->set_legacy_irq == NULL) {
-		return -ENOTSUP;
-	}
-	epc = dev->data;
-	k_mutex_lock(&epc->lock, K_FOREVER);
-	ret = pcie_epc_api(dev)->set_legacy_irq(dev, funcno, asserted);
-	k_mutex_unlock(&epc->lock);
-	return ret;
-}
-
 int pcie_epc_get_next_free_bar(const struct pcie_epc_features_s *epc_features,
 			       int barno)
 {
@@ -480,37 +388,6 @@ int pcie_epc_set_bar(const struct device *dev, uint8_t funcno,
 	return ret;
 }
 
-int pcie_epc_add_capability(const struct device *dev, uint8_t funcno,
-			    uint8_t id, const void *body, size_t len)
-{
-	struct pcie_epc_ctrl_s *epc;
-	int ret;
-
-	if (dev == NULL || body == NULL || len == 0U) {
-		return -EINVAL;
-	}
-
-	epc = dev->data;
-	if (!pcie_epc_funcno_valid(dev, funcno)) {
-		return -EINVAL;
-	}
-
-	if (pcie_epc_api(dev)->add_capability == NULL) {
-		return -ENOTSUP;
-	}
-
-	k_mutex_lock(&epc->lock, K_FOREVER);
-	/* The host reads the capabilities once it enumerates the function */
-	if (epc->started) {
-		ret = -EBUSY;
-	} else {
-		ret = pcie_epc_api(dev)->add_capability(dev, funcno, id, body, len);
-	}
-
-	k_mutex_unlock(&epc->lock);
-	return ret;
-}
-
 int pcie_epc_write_header(const struct device *dev, uint8_t funcno,
 			  struct pcie_epf_header_s *header)
 {
@@ -583,10 +460,6 @@ int pcie_epc_add_epf(const struct device *dev, struct pcie_epf_device_s *epf)
 	epf->is_bound = (ret >= 0);
 
 	if (ret < 0) {
-		if (pcie_epc_api(dev)->clear_capabilities != NULL) {
-			pcie_epc_api(dev)->clear_capabilities(dev, funcno);
-		}
-
 		epc->funcno_map &= ~BIT(funcno);
 		epf->epc = NULL;
 	} else {
@@ -634,10 +507,6 @@ int pcie_epc_remove_epf(const struct device *dev,
 	}
 
 	k_mutex_lock(&epc->lock, K_FOREVER);
-	if (pcie_epc_api(dev)->clear_capabilities != NULL) {
-		pcie_epc_api(dev)->clear_capabilities(dev, epf->funcno);
-	}
-
 	epc->funcno_map &= ~BIT(epf->funcno);
 	epf->epc = NULL;
 	k_mutex_unlock(&epc->lock);
@@ -717,43 +586,6 @@ void pcie_epc_init_notify(const struct device *dev)
 void pcie_epc_bme_notify(const struct device *dev)
 {
 	pcie_epc_notify_all(dev, PCIE_EPC_EVENT_BME);
-}
-
-/* Called with the EPF list spinlock held */
-static struct pcie_epf_device_s *pcie_epc_find_epf(struct pcie_epc_ctrl_s *epc, uint8_t funcno)
-{
-	struct pcie_epf_device_s *epf;
-
-	SYS_DLIST_FOR_EACH_CONTAINER(&epc->epf, epf, epc_node) {
-		if (epf->funcno == funcno && epf->event_ops != NULL) {
-			return epf;
-		}
-	}
-
-	return NULL;
-}
-
-void pcie_epc_bar_access_notify(const struct device *dev, uint8_t funcno)
-{
-	struct pcie_epf_device_s *epf;
-	struct pcie_epc_ctrl_s *epc;
-	k_spinlock_key_t key;
-
-	if (dev == NULL) {
-		return;
-	}
-
-	epc = dev->data;
-
-	key = k_spin_lock(&epc->epf_lock);
-	epf = pcie_epc_find_epf(epc, funcno);
-
-	/* Keep the target alive until its ISR-safe callback returns. */
-	if (epf != NULL && epf->event_ops->bar_access != NULL) {
-		epf->event_ops->bar_access(epf);
-	}
-
-	k_spin_unlock(&epc->epf_lock, key);
 }
 
 int pcie_epc_init(const struct device *dev, struct k_heap *dmaheap)

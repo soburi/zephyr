@@ -37,15 +37,6 @@ LOG_MODULE_REGISTER(pcie_qemu_epc, CONFIG_PCIE_EPC_LOG_LEVEL);
 #define QEMU_EPC_CTRL_OFF_OB_MAP_PHYS   0x28
 #define QEMU_EPC_CTRL_OFF_OB_MAP_PCI    0x30
 #define QEMU_EPC_CTRL_OFF_OB_MAP_SIZE   0x38
-#define QEMU_EPC_CTRL_OFF_DB_CTRL       0x40
-#define QEMU_EPC_CTRL_OFF_DB_STATUS     0x4c
-
-#define QEMU_EPC_DB_CTRL_ACCESS_IRQ     BIT(30)
-#define QEMU_EPC_DB_STATUS_ACCESS       BIT(1)
-
-/* The device model has the BARs of one function */
-#define QEMU_EPC_DB_FUNCNO              0U
-
 #define QEMU_EPC_BAR_CFG_OFF_MASK       0x00
 #define QEMU_EPC_BAR_CFG_OFF_NUMBER     0x01
 #define QEMU_EPC_BAR_CFG_OFF_FLAGS      0x02
@@ -57,27 +48,15 @@ LOG_MODULE_REGISTER(pcie_qemu_epc, CONFIG_PCIE_EPC_LOG_LEVEL);
 #define QEMU_EPC_BAR_CFG_MSI            0x40
 #define QEMU_EPC_BAR_CFG_MSIX           0x60
 
-/* The capabilities of the endpoint function follow MSI and MSI-X */
-#define QEMU_EPC_CAP_AREA_START         0x80
-#define QEMU_EPC_CAP_AREA_END           0x100
-
 #define QEMU_EPC_CONFIG_SPACE_SIZE      0x1000
 #define QEMU_EPC_MAX_FUNCTIONS          0x8
 #define QEMU_EPC_ALIGN_PAGE_SIZE        0x1000
 
 #define QEMU_EPC_NUM_OB_WINDOWS         32
 
-struct qemu_epc_caps_s {
-	/* Offset the next capability is placed at, 0 when none was added */
-	uint8_t next;
-	/* Offset of the last capability, 0 when none was added */
-	uint8_t tail;
-};
-
 struct qemu_epc_s {
 	/* Must stay first, the device data starts with the EPC control */
 	struct pcie_epc_ctrl_s epc;
-	struct qemu_epc_caps_s caps[QEMU_EPC_MAX_FUNCTIONS];
 	struct pcie_dev *pdev;
 	mm_reg_t ctl_base;
 	mm_reg_t cfg_base;
@@ -91,6 +70,8 @@ struct qemu_epc_s {
 	uintptr_t msix_pob;
 	struct pcie_epc_mem_s mem;
 	struct pcie_epc_features_s features;
+	/* The device model implements the EPC1 ABI, which can stop the link */
+	bool epc1;
 };
 
 BUILD_ASSERT(offsetof(struct qemu_epc_s, epc) == 0,
@@ -106,17 +87,12 @@ static const struct pcie_epc_features_s g_qemu_epc_features = {
 	.core_init_notifier = false,
 	.msi_capable = false,
 	.msix_capable = false,
-	.capability_writable = true,
 };
 
 struct qemu_epc_config_s {
 	/* Must stay first, the device config starts with the EPC config */
 	struct pcie_epc_config epc;
 	struct pcie_dev *pcie;
-	/* The devicetree node has an interrupt */
-	bool has_irq;
-	unsigned int irq_priority;
-	uint32_t irq_flags;
 };
 
 BUILD_ASSERT(offsetof(struct qemu_epc_config_s, epc) == 0,
@@ -236,67 +212,6 @@ static int qemu_epc_write_header(const struct device *dev, uint8_t funcno,
 	qemu_epc_cfg_write8(qep, base + PCI_INTERRUPT_PIN, hdr->interrupt_pin);
 
 	return 0;
-}
-
-static int qemu_epc_add_capability(const struct device *dev, uint8_t funcno,
-				   uint8_t id, const void *body, size_t len)
-{
-	struct qemu_epc_s *qep = dev->data;
-	struct qemu_epc_caps_s *caps = &qep->caps[funcno];
-	const uint8_t *bytes = body;
-	/* The capability is dword aligned and starts with its ID and link */
-	const size_t size = ROUND_UP(len + 2U, 4U);
-	uint32_t base = qemu_epc_func_base(qep, funcno);
-	uint8_t off = (caps->next != 0U) ? caps->next : QEMU_EPC_CAP_AREA_START;
-	uint16_t status;
-
-	if (size > QEMU_EPC_CAP_AREA_END - off) {
-		return -ENOSPC;
-	}
-
-	for (size_t i = 0; i < size; i++) {
-		/* The first two bytes link the capability, the tail is padding */
-		uint8_t val = (i >= 2U && i - 2U < len) ? bytes[i - 2U] : 0U;
-
-		qemu_epc_cfg_write8(qep, base + off + i, (i == 0U) ? id : val);
-	}
-
-	/* Link the capability once it is complete */
-	if (caps->tail == 0U) {
-		qemu_epc_cfg_write8(qep, base + PCI_CAPABILITY_LIST, off);
-		status = qemu_epc_cfg_read16(qep, base + PCI_STATUS);
-		qemu_epc_cfg_write16(qep, base + PCI_STATUS,
-				     status | PCI_STATUS_CAP_LIST);
-	} else {
-		qemu_epc_cfg_write8(qep, base + caps->tail + PCI_CAP_LIST_NEXT, off);
-	}
-
-	caps->tail = off;
-	caps->next = off + size;
-
-	return 0;
-}
-
-static void qemu_epc_clear_capabilities(const struct device *dev, uint8_t funcno)
-{
-	struct qemu_epc_s *qep = dev->data;
-	struct qemu_epc_caps_s *caps = &qep->caps[funcno];
-	uint32_t base = qemu_epc_func_base(qep, funcno);
-	uint16_t status;
-
-	if (caps->tail == 0U) {
-		return;
-	}
-
-	for (uint32_t off = QEMU_EPC_CAP_AREA_START; off < caps->next; off++) {
-		qemu_epc_cfg_write8(qep, base + off, 0U);
-	}
-
-	qemu_epc_cfg_write8(qep, base + PCI_CAPABILITY_LIST, 0U);
-	status = qemu_epc_cfg_read16(qep, base + PCI_STATUS);
-	qemu_epc_cfg_write16(qep, base + PCI_STATUS, status & ~PCI_STATUS_CAP_LIST);
-	caps->next = 0U;
-	caps->tail = 0U;
 }
 
 static int qemu_epc_set_bar(const struct device *dev, uint8_t funcno,
@@ -595,107 +510,24 @@ static int qemu_epc_set_msix(const struct device *dev, uint8_t funcno,
 	return 0;
 }
 
-/* Optional software BAR access mailbox, ABI version EPC1. */
+/* ABI version of the device model, EPC1 when it can stop the link */
 #define QEMU_EPC_ACCESS_ABI      0x50U
-#define QEMU_EPC_ACCESS_MASK     0x54U
-#define QEMU_EPC_ACCESS_INFO     0x58U
-#define QEMU_EPC_ACCESS_OFFSET   0x5cU
-#define QEMU_EPC_ACCESS_DATA     0x60U
-#define QEMU_EPC_ACCESS_FEATURES 0x68U
-#define QEMU_EPC_INTX_LEVEL      0x6cU
-#define QEMU_EPC_ACCESS_ID       0x70U
-#define QEMU_EPC_ACCESS_DONE     0x74U
-#define QEMU_EPC_ACCESS_ERROR    0x78U
 
 #define QEMU_EPC_ACCESS_ABI_EPC1    0x45504331U
-#define QEMU_EPC_ACCESS_FEATURE_IRQ BIT(0)
-
-static int qemu_epc_bar_access_enable(const struct device *dev, uint8_t funcno,
-				    uint8_t bar, bool enable)
-{
-	struct qemu_epc_s *qep = dev->data;
-	uint32_t mask;
-
-	if (!qep->features.bar_access || funcno != 0U) {
-		return -ENOTSUP;
-	}
-	mask = qemu_epc_ctl_read32(qep, QEMU_EPC_ACCESS_MASK);
-	mask = enable ? mask | BIT(bar) : mask & ~BIT(bar);
-	qemu_epc_ctl_write32(qep, QEMU_EPC_ACCESS_MASK, mask);
-	return 0;
-}
-
-static int qemu_epc_bar_access_get(const struct device *dev, uint8_t funcno,
-				 struct pcie_epc_bar_access *access)
-{
-	struct qemu_epc_s *qep = dev->data;
-	uint32_t info;
-
-	if (!qep->features.bar_access || funcno != 0U) {
-		return -ENOTSUP;
-	}
-	access->id = qemu_epc_ctl_read32(qep, QEMU_EPC_ACCESS_ID);
-	info = qemu_epc_ctl_read32(qep, QEMU_EPC_ACCESS_INFO);
-	if ((info & BIT(31)) == 0U) {
-		return -EAGAIN;
-	}
-	access->offset = qemu_epc_ctl_read32(qep, QEMU_EPC_ACCESS_OFFSET);
-	access->value = qemu_epc_ctl_read64(qep, QEMU_EPC_ACCESS_DATA);
-	access->bar = (info >> 16) & 7U;
-	access->size = info & 0xffU;
-	access->write = (info & BIT(30)) != 0U;
-	if (qemu_epc_ctl_read32(qep, QEMU_EPC_ACCESS_ID) != access->id ||
-	    qemu_epc_ctl_read32(qep, QEMU_EPC_ACCESS_INFO) != info) {
-		return -EAGAIN;
-	}
-	return 0;
-}
-
-static int qemu_epc_bar_access_complete(const struct device *dev, uint8_t funcno,
-				      const struct pcie_epc_bar_access *access, int status)
-{
-	struct qemu_epc_s *qep = dev->data;
-
-	if (!qep->features.bar_access || funcno != 0U) {
-		return -ENOTSUP;
-	}
-	if (qemu_epc_ctl_read32(qep, QEMU_EPC_ACCESS_ID) != access->id ||
-	    (qemu_epc_ctl_read32(qep, QEMU_EPC_ACCESS_INFO) & BIT(31)) == 0U) {
-		return -ESTALE;
-	}
-	qemu_epc_ctl_write64(qep, QEMU_EPC_ACCESS_DATA, access->value);
-	qemu_epc_ctl_write32(qep, QEMU_EPC_ACCESS_ERROR, status != 0);
-	qemu_epc_ctl_write32(qep, QEMU_EPC_ACCESS_DONE, access->id);
-	return 0;
-}
-
-static int qemu_epc_set_legacy_irq(const struct device *dev, uint8_t funcno, bool asserted)
-{
-	struct qemu_epc_s *qep = dev->data;
-
-	if (!qep->features.bar_access || funcno != 0U) {
-		return -ENOTSUP;
-	}
-	qemu_epc_ctl_write32(qep, QEMU_EPC_INTX_LEVEL, asserted);
-	return 0;
-}
 
 static int qemu_epc_stop(const struct device *dev)
 {
 	struct qemu_epc_s *qep = dev->data;
 
-	if (!qep->features.bar_access) {
+	if (!qep->epc1) {
 		return -ENOTSUP;
 	}
 	qemu_epc_ctl_write8(qep, QEMU_EPC_CTRL_OFF_START, 0);
-	qemu_epc_ctl_write32(qep, QEMU_EPC_INTX_LEVEL, 0U);
 	return 0;
 }
 
 static DEVICE_API(pcie_epc, qemu_epc_api) = {
 	.write_header = qemu_epc_write_header,
-	.add_capability = qemu_epc_add_capability,
-	.clear_capabilities = qemu_epc_clear_capabilities,
 	.set_bar      = qemu_epc_set_bar,
 	.clear_bar    = qemu_epc_clear_bar,
 	.map_addr     = qemu_epc_map_addr,
@@ -703,71 +535,12 @@ static DEVICE_API(pcie_epc, qemu_epc_api) = {
 	.raise_irq    = qemu_epc_raise_irq,
 	.start        = qemu_epc_start,
 	.stop         = qemu_epc_stop,
-	.bar_access_enable = qemu_epc_bar_access_enable,
-	.bar_access_get = qemu_epc_bar_access_get,
-	.bar_access_complete = qemu_epc_bar_access_complete,
-	.set_legacy_irq = qemu_epc_set_legacy_irq,
 	.get_features = qemu_epc_get_features,
 	.set_msi      = qemu_epc_set_msi,
 	.get_msi      = qemu_epc_get_msi,
 	.set_msix     = qemu_epc_set_msix,
 	.get_msix     = qemu_epc_get_msix,
 };
-
-#ifdef CONFIG_PCIE_EPC_QEMU_INTERRUPT
-static void qemu_epc_isr(const void *arg)
-{
-	const struct device *dev = arg;
-	struct qemu_epc_s *qep = dev->data;
-	uint32_t status;
-
-	/* The interrupt line can be shared with other devices */
-	status = qemu_epc_ctl_read32(qep, QEMU_EPC_CTRL_OFF_DB_STATUS) &
-		 QEMU_EPC_DB_STATUS_ACCESS;
-	if (status == 0U) {
-		return;
-	}
-
-	/* Acknowledge first, a later event then interrupts again */
-	qemu_epc_ctl_write32(qep, QEMU_EPC_CTRL_OFF_DB_STATUS, status);
-
-	pcie_epc_bar_access_notify(dev, QEMU_EPC_DB_FUNCNO);
-}
-
-static int qemu_epc_irq_init(const struct device *dev)
-{
-	const struct qemu_epc_config_s *cfg = dev->config;
-	struct qemu_epc_s *qep = dev->data;
-	uint32_t ctrl = 0;
-	unsigned int irq;
-
-	irq = pcie_alloc_irq(cfg->pcie->bdf);
-	if (irq == PCIE_CONF_INTR_IRQ_NONE) {
-		LOG_ERR("Cannot allocate the interrupt");
-		return -ENODEV;
-	}
-
-	if (!pcie_connect_dynamic_irq(cfg->pcie->bdf, irq, cfg->irq_priority,
-				      qemu_epc_isr, dev, cfg->irq_flags)) {
-		LOG_ERR("Cannot connect the interrupt");
-		return -EIO;
-	}
-
-	qemu_epc_ctl_write32(qep, QEMU_EPC_CTRL_OFF_DB_STATUS, QEMU_EPC_DB_STATUS_ACCESS);
-
-	if (qep->features.bar_access &&
-	    (qemu_epc_ctl_read32(qep, QEMU_EPC_ACCESS_FEATURES) &
-	     QEMU_EPC_ACCESS_FEATURE_IRQ) != 0U) {
-		ctrl |= QEMU_EPC_DB_CTRL_ACCESS_IRQ;
-		qep->features.bar_access_notifier = true;
-	}
-
-	qemu_epc_ctl_write32(qep, QEMU_EPC_CTRL_OFF_DB_CTRL, ctrl);
-	pcie_irq_enable(cfg->pcie->bdf, irq);
-
-	return 0;
-}
-#endif /* CONFIG_PCIE_EPC_QEMU_INTERRUPT */
 
 static int qemu_epc_map_bar(pcie_bdf_t bdf, uint8_t barno, mm_reg_t *base)
 {
@@ -822,8 +595,7 @@ static int qemu_epc_init(const struct device *dev)
 
 	qep->pdev = cfg->pcie;
 	qep->features = g_qemu_epc_features;
-	qep->features.bar_access =
-		qemu_epc_ctl_read32(qep, QEMU_EPC_ACCESS_ABI) == QEMU_EPC_ACCESS_ABI_EPC1;
+	qep->epc1 = qemu_epc_ctl_read32(qep, QEMU_EPC_ACCESS_ABI) == QEMU_EPC_ACCESS_ABI_EPC1;
 
 	ret = pcie_epc_init(dev, &g_qemu_epc_dmaheap);
 	if (ret != 0) {
@@ -851,27 +623,8 @@ static int qemu_epc_init(const struct device *dev)
 		return ret;
 	}
 
-#ifdef CONFIG_PCIE_EPC_QEMU_INTERRUPT
-	if (cfg->has_irq) {
-		ret = qemu_epc_irq_init(dev);
-		if (ret != 0) {
-			pcie_epc_mem_exit(dev);
-			return ret;
-		}
-	}
-#endif
-
 	return 0;
 }
-
-#define QEMU_EPC_IRQ_INIT(n)						\
-	.has_irq = true,						\
-	.irq_priority = DT_INST_IRQ(n, priority),			\
-	.irq_flags = DT_INST_IRQ(n, flags),
-
-#define QEMU_EPC_HAS_IRQ(n)						\
-	UTIL_AND(IS_ENABLED(CONFIG_PCIE_EPC_QEMU_INTERRUPT),		\
-		 DT_INST_NODE_HAS_PROP(n, interrupts))
 
 #define QEMU_EPC_DEVICE_INIT(n)						\
 	BUILD_ASSERT(n == 0, "only one QEMU EPC instance is supported");\
@@ -882,7 +635,6 @@ static int qemu_epc_init(const struct device *dev)
 	static const struct qemu_epc_config_s qemu_epc_config_##n = {	\
 		.epc = PCIE_EPC_DT_INST_CONFIG_INIT(n),			\
 		DEVICE_PCIE_INST_INIT(n, pcie),				\
-		IF_ENABLED(QEMU_EPC_HAS_IRQ(n), (QEMU_EPC_IRQ_INIT(n)))	\
 	};								\
 	DEVICE_DT_INST_DEFINE(n, qemu_epc_init, NULL,			\
 			      &qemu_epc_data_##n, &qemu_epc_config_##n,	\
