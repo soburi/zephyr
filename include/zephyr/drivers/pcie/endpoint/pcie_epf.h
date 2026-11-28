@@ -1,0 +1,188 @@
+/*
+ * Copyright The Zephyr Project Contributors
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Ported from NuttX include/nuttx/pci/pci_epf.h
+ * (commit 43d9de6f97055eec11234a69cf5641a811f7847c).
+ */
+
+/**
+ * @file
+ * @brief PCI Endpoint Function (EPF) framework API
+ */
+
+#ifndef ZEPHYR_INCLUDE_DRIVERS_PCIE_ENDPOINT_PCIE_EPF_H_
+#define ZEPHYR_INCLUDE_DRIVERS_PCIE_ENDPOINT_PCIE_EPF_H_
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#include <zephyr/device.h>
+#include <zephyr/kernel.h>
+#include <zephyr/sys/dlist.h>
+#include <zephyr/drivers/pcie/endpoint/pci_regs.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/**
+ * @defgroup pcie_epf_interface PCI Endpoint Function Interface
+ * @ingroup io_interfaces
+ * @{
+ */
+
+/**
+ * @brief Represents standard configuration header
+ */
+struct pcie_epf_header_s {
+	/** Identifies device manufacturer */
+	uint16_t vendorid;
+	/** Identifies a particular device */
+	uint16_t deviceid;
+	/** Specifies a device-specific revision identifier */
+	uint8_t revid;
+	/** Identifies a specific register-level programming interface */
+	uint8_t progif_code;
+	/** Identifies more specifically the function of the device */
+	uint8_t subclass_code;
+	/** Broadly classifies the type of function the device performs */
+	uint8_t baseclass_code;
+	/** Specifies the system cacheline size in units of DWORDs */
+	uint8_t cache_line_size;
+	/** Interrupt pin the device (or device function) uses */
+	uint8_t interrupt_pin;
+	/** Vendor of the add-in card or subsystem */
+	uint16_t subsys_vendor_id;
+	/** Id specific to vendor */
+	uint16_t subsys_id;
+};
+
+/**
+ * @brief Represents the BAR of EPF device
+ */
+struct pcie_epf_bar_s {
+	/** Physical address that should be mapped to the BAR */
+	uintptr_t phys_addr;
+	/** Virtual address corresponding to the phys_addr */
+	void *addr;
+	/** The size of the address space present in BAR */
+	size_t size;
+	/** BAR number */
+	int barno;
+	/** Flags that are set for the BAR */
+	int flags;
+};
+
+struct pcie_epf_device_s;
+
+/**
+ * @brief Set of function pointers for performing EPF operations
+ */
+struct pcie_epf_ops_s {
+	/** Ops to perform when a EPC device has been bound to EPF device */
+	int (*bind)(struct pcie_epf_device_s *epf);
+	/** Ops to perform when a binding has been lost between a EPC device
+	 *  and EPF device
+	 */
+	void (*unbind)(struct pcie_epf_device_s *epf);
+};
+
+/**
+ * @brief Callbacks for capturing the EPC events
+ *
+ * The EPC device raises the events in the context it detects them in, which
+ * can be an ISR. The callbacks run in that context with the EPF list
+ * spinlock of the EPC device held: they must not block or call EPC APIs, and
+ * defer the processing to a thread. The function driver guards its own state
+ * against the callbacks.
+ */
+struct pcie_epc_event_ops_s {
+	/** Callback for the EPC initialization complete event */
+	void (*core_init)(struct pcie_epf_device_s *epf);
+	/** Callback for the EPC link up event */
+	void (*link_up)(struct pcie_epf_device_s *epf);
+	/** Callback for the EPC link down event */
+	void (*link_down)(struct pcie_epf_device_s *epf);
+	/** Callback for the EPC BME (Bus Master Enable) event */
+	void (*bme)(struct pcie_epf_device_s *epf);
+};
+
+/**
+ * @brief Represents the PCI EPF device
+ */
+struct pcie_epf_device_s {
+	/** Represents standard configuration header */
+	struct pcie_epf_header_s *header;
+	/** Represents the BAR of EPF device */
+	struct pcie_epf_bar_s bar[PCI_STD_NUM_BARS];
+	/** Number of MSI interrupts required by this function */
+	uint8_t msi_interrupts;
+	/** Number of MSI-X interrupts required by this function */
+	uint16_t msix_interrupts;
+	/** Unique (physical) function number within this endpoint device */
+	uint8_t funcno;
+
+	/** The EPC device to which this EPF device is bound */
+	const struct device *epc;
+	/** Node in the list of EPF devices bound to a pcie_epc_ctrl_s */
+	sys_dnode_t epc_node;
+
+	/** Indicates if bind notification to function driver has been invoked */
+	bool is_bound;
+	/** Set of function pointers for performing EPF operations */
+	const struct pcie_epf_ops_s *ops;
+	/** Callbacks for capturing the EPC events */
+	const struct pcie_epc_event_ops_s *event_ops;
+};
+
+/**
+ * @brief Represents the MSIX table entry structure
+ */
+struct pcie_epf_msix_tbl_s {
+	/** Writes to this address will trigger MSIX interrupt in host */
+	uint64_t msg_addr;
+	/** Data that should be written to msg_addr to trigger MSIX interrupt */
+	uint32_t msg_data;
+	/** Identifies if the function is prohibited from sending a message
+	 *  using this MSIX table entry
+	 */
+	uint32_t vector_ctrl;
+};
+
+/**
+ * @brief Allocate memory for the PCI EPF register space
+ *
+ * The memory is allocated from the DMA heap of the EPC device the EPF
+ * device is bound to.
+ *
+ * @param epf   The EPF device to whom allocate the memory
+ * @param barno The BAR number corresponding to the allocated register space
+ * @param size  The size of the memory that has to be allocated
+ * @param align Alignment size for the allocation region
+ *
+ * @return Address of the allocated space, NULL on failure
+ */
+void *pcie_epf_alloc_space(struct pcie_epf_device_s *epf, int barno,
+			  size_t size, size_t align);
+
+/**
+ * @brief Free the allocated PCI EPF register space
+ *
+ * @param epf   The EPF device from whom to free the memory
+ * @param barno The BAR number corresponding to the register space
+ * @param addr  The virtual address of the PCI EPF register space
+ */
+void pcie_epf_free_space(struct pcie_epf_device_s *epf, int barno, void *addr);
+
+/**
+ * @}
+ */
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* ZEPHYR_INCLUDE_DRIVERS_PCIE_ENDPOINT_PCIE_EPF_H_ */
