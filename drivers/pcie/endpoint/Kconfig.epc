@@ -29,8 +29,8 @@ config PCIE_EPC_LITEPCIE
 	default y
 	depends on DT_HAS_LITEX_PCIE_EPC_ENABLED
 	help
-	  Single-function endpoint controller with a fixed BAR0 mapped on
-	  memory, an outbound window and MSI. The
+	  Single-function endpoint controller with a fixed BAR0, mapped on
+	  memory or serviced in software, an outbound window and MSI. The
 	  configuration space is fixed in the hard IP.
 
 if PCIE_EPC_LITEPCIE
@@ -73,6 +73,19 @@ config PCIE_EPC_QEMU
 	  ID 0x0013.
 
 if PCIE_EPC_QEMU
+
+DT_COMPAT_QEMU_PCI_EPC := qemu,pci-epc
+
+config PCIE_EPC_QEMU_INTERRUPT
+	bool "Interrupt of the QEMU EPC device"
+	default y
+	depends on $(dt_compat_any_has_prop,$(DT_COMPAT_QEMU_PCI_EPC),interrupts)
+	depends on !PCIE_CONTROLLER
+	select DYNAMIC_INTERRUPTS
+	help
+	  Use the interrupt of the QEMU EPC device to report to the endpoint
+	  function the host accesses to the BARs serviced in software. Without
+	  it the endpoint function polls for BAR accesses.
 
 config PCIE_EPC_QEMU_WINDOW_PAGES
 	int "Number of outbound window pages"
