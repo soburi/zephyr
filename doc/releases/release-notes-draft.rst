@@ -227,6 +227,24 @@ Libraries / Subsystems
       the cache, and new events report added and removed entries. The hostap backend
       implements import, export, and selective flush. (:github:`115470`)
 
+<<<<<<< HEAD
+=======
+* PCI endpoint
+
+  * The :zephyr:code-sample:`vhost-pci-epf` sample can serve virtio-rng through a QEMU
+    EPC with software-serviced BAR accesses. The extension preserves register access order,
+    implements ISR read-to-clear and reset, and controls INTx as a level. Both QEMU instances
+    require the EPC1 extensions described in the sample documentation.
+
+  * Added a PCI endpoint controller (EPC) and endpoint function (EPF) framework
+    (:kconfig:option:`CONFIG_PCIE_EPC`), ported from NuttX. An endpoint controller driver
+    exposes configuration header, BAR, outbound window, MSI/MSI-X and interrupt operations
+    to endpoint function drivers, which implement the behavior of a PCI function exposed
+    to the host. It comes with a driver for the QEMU PCI endpoint controller device and an
+    endpoint test function compatible with the Linux ``pci_endpoint_test`` host driver,
+    see :zephyr:code-sample:`pcie-epf-test`.
+
+>>>>>>> 2bddefe280d (drivers: vhost: add a VIRTIO PCI endpoint function controller)
 * PTP Clock
 
   * :c:func:`ptp_clock_adjust_rate` adjusts the clock rate by an offset in scaled parts per
