@@ -221,10 +221,8 @@ struct pcie_epc_ctrl_s *pci_get_epc(const char *epc_name);
  * '0'.
  *
  * Input Parameters:
- *   epc_features - pcie_epc_features_s structure that holds the reserved bar
- * bitmap
- *   barno        - The starting BAR number from where unreserved BAR should
- * be searched
+ *   epc_features - pcie_epc_features_s structure that holds the reserved bar bitmap
+ *   barno        - The starting BAR number from where unreserved BAR should be searched
  *
  * Returned Value:
  *    Return the member of if success, negative if failed
