@@ -2,7 +2,7 @@
 
 zephyr_library()
 
-zephyr_library_sources_ifdef(CONFIG_PCIE_ENDPOINT pcie_ep_common.c)
+zephyr_library_sources(pcie_ep_common.c)
 
 zephyr_library_sources_ifdef(
   CONFIG_PCIE_EP_IPROC
