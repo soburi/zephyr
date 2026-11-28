@@ -16,6 +16,7 @@
 #include <zephyr/drivers/pcie/endpoint/pcie_epf.h>
 
 #ifdef CONFIG_MMU
+/* TODO */
 #include <zephyr/kernel/internal/mm.h>
 #endif
 
@@ -51,12 +52,11 @@ static size_t pcie_epf_roundup_pow_of_two(size_t size)
 	return pow;
 }
 
-void *pcie_epf_alloc_space(struct pcie_epf_device_s *epf, int barno,
-			  size_t size, size_t align)
+void *pcie_epf_alloc_space(struct pcie_epf_device_s *epf, int barno, size_t size, size_t align)
 {
 	struct pcie_epf_bar_s *bar;
-	uintptr_t phys_addr;
 	void *space;
+	uintptr_t phys_addr;
 
 	if (epf == NULL || barno >= PCI_STD_NUM_BARS) {
 		return NULL;
@@ -79,7 +79,7 @@ void *pcie_epf_alloc_space(struct pcie_epf_device_s *epf, int barno,
 		LOG_ERR("Failed to allocate mem space");
 		return NULL;
 	}
-	/* Like the Linux coherent allocation: unused registers read as zero (e.g. test CAPS) */
+	/* TODO Like the Linux coherent allocation: unused registers read as zero (e.g. test CAPS) */
 	memset(space, 0, size);
 
 #ifdef CONFIG_MMU
@@ -92,9 +92,8 @@ void *pcie_epf_alloc_space(struct pcie_epf_device_s *epf, int barno,
 	bar[barno].addr = space;
 	bar[barno].size = size;
 	bar[barno].barno = barno;
-	bar[barno].flags |= (size > UINT32_MAX) ?
-			    PCI_BASE_ADDRESS_MEM_TYPE_64 :
-			    PCI_BASE_ADDRESS_MEM_TYPE_32;
+	bar[barno].flags |=
+		(size > UINT32_MAX) ? PCI_BASE_ADDRESS_MEM_TYPE_64 : PCI_BASE_ADDRESS_MEM_TYPE_32;
 
 	return space;
 }
