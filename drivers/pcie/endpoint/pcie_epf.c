@@ -14,11 +14,7 @@
 #include <zephyr/logging/log.h>
 #include <zephyr/drivers/pcie/endpoint/pcie_epc.h>
 #include <zephyr/drivers/pcie/endpoint/pcie_epf.h>
-
-#ifdef CONFIG_MMU
-/* TODO */
-#include <zephyr/kernel/internal/mm.h>
-#endif
+#include <zephyr/kernel/mm.h>
 
 LOG_MODULE_DECLARE(pcie_epc, CONFIG_PCIE_EPC_LOG_LEVEL);
 
