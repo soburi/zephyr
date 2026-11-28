@@ -15,7 +15,7 @@
 #include <zephyr/logging/log.h>
 #include <zephyr/drivers/pcie/endpoint/pcie_epc.h>
 #include <zephyr/drivers/pcie/endpoint/pcie_epf.h>
-#include <zephyr/drivers/pcie/endpoint/pcie_epf_test.h>
+#include "pcie_epf_test.h"
 
 LOG_MODULE_REGISTER(pcie_epf_test, CONFIG_PCIE_EPC_LOG_LEVEL);
 

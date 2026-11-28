@@ -6,11 +6,11 @@
 
 /**
  * @file
- * @brief PCI endpoint test function driver API
+ * @brief PCI endpoint test function
  */
 
-#ifndef ZEPHYR_INCLUDE_DRIVERS_PCIE_ENDPOINT_PCIE_EPF_TEST_H_
-#define ZEPHYR_INCLUDE_DRIVERS_PCIE_ENDPOINT_PCIE_EPF_TEST_H_
+#ifndef PCIE_EPF_TEST_H_
+#define PCIE_EPF_TEST_H_
 
 #include <zephyr/device.h>
 
@@ -44,4 +44,4 @@ void pcie_epf_test_remove(const struct device *epc);
 }
 #endif
 
-#endif /* ZEPHYR_INCLUDE_DRIVERS_PCIE_ENDPOINT_PCIE_EPF_TEST_H_ */
+#endif /* PCIE_EPF_TEST_H_ */
