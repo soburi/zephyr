@@ -12,6 +12,7 @@ struct test_function {
 	struct k_sem running;
 	struct k_sem release;
 	int lock_result;
+	uint32_t accesses;
 	uint32_t link_ups;
 	uint32_t unbinds;
 };
@@ -102,6 +103,13 @@ static void link_up_isr(struct k_timer *timer)
 	pcie_epc_linkup(k_timer_user_data_get(timer));
 }
 
+static void function_bar_access(struct pcie_epf_device_s *epf)
+{
+	struct test_function *function = CONTAINER_OF(epf, struct test_function, epf);
+
+	function->accesses++;
+}
+
 ZTEST(pcie_epc, test_remove_lifecycle)
 {
 	static const struct pcie_epf_ops_s ops = {
@@ -109,6 +117,7 @@ ZTEST(pcie_epc, test_remove_lifecycle)
 		.unbind = function_unbind,
 	};
 	static const struct pcie_epc_event_ops_s events = {
+		.bar_access = function_bar_access,
 		.link_up = function_link_up,
 	};
 	struct test_function function = {.epf = {.ops = &ops, .event_ops = &events}};
@@ -121,6 +130,11 @@ ZTEST(pcie_epc, test_remove_lifecycle)
 		zassert_equal(function.link_ups, i);
 		zassert_equal(function.epf.funcno, 0U);
 		zassert_ok(k_sem_take(&function.running, K_SECONDS(1)));
+		pcie_epc_bar_access_notify(dev, 0U);
+		zassert_equal(function.accesses, i + 1U);
+		/* Other functions have no target. */
+		pcie_epc_bar_access_notify(dev, 1U);
+		zassert_equal(function.accesses, i + 1U);
 		zassert_ok(pcie_epc_start(dev));
 		k_timer_init(&timer, link_up_isr, NULL);
 		k_timer_user_data_set(&timer, (void *)dev);
@@ -139,6 +153,8 @@ ZTEST(pcie_epc, test_remove_lifecycle)
 		zassert_ok(pcie_epc_stop(dev));
 		zassert_ok(pcie_epc_remove_epf(dev, &function.epf));
 		zassert_equal(function.unbinds, i + 1U);
+		pcie_epc_bar_access_notify(dev, 0U);
+		zassert_equal(function.accesses, i + 1U);
 		pcie_epc_linkup(dev);
 		zassert_equal(function.link_ups, i + 1U);
 		zassert_ok(function.lock_result);

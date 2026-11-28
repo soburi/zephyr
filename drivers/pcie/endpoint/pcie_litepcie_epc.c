@@ -6,6 +6,7 @@
 #define DT_DRV_COMPAT litex_pcie_epc
 
 #include <zephyr/drivers/pcie/endpoint/pcie_epc.h>
+#include <zephyr/irq.h>
 #include <zephyr/kernel.h>
 #include <zephyr/sys/bitarray.h>
 #include <zephyr/sys/sys_io.h>
@@ -60,6 +61,8 @@ struct litepcie_config {
 	uintptr_t ob_base;
 	size_t ob_size;
 	size_t bar_size;
+	bool has_irq;
+	void (*irq_config)(void);
 	struct k_heap *dmaheap;
 	k_thread_stack_t *bar_stack;
 };
@@ -79,6 +82,8 @@ struct litepcie_data {
 	bool bar_set;
 	/* BAR 0 is backed by memory, the bus master of the controller accesses it */
 	bool bar_memory;
+	/* The function services the accesses to BAR 0 */
+	bool bar_trap;
 	/* BAR 0 is backed by memory the driver copies the accesses to and from */
 	uint8_t *bar_shadow;
 	size_t bar_shadow_size;
@@ -89,15 +94,6 @@ struct litepcie_data {
 
 BUILD_ASSERT(offsetof(struct litepcie_data, epc) == 0,
 	     "the EPC control structure must be the first member");
-
-/* One host access to BAR 0, which the driver copies to or from the memory backing it */
-struct litepcie_access {
-	uint32_t id;
-	uint32_t offset;
-	uint32_t value;
-	uint8_t size;
-	bool write;
-};
 
 static int litepcie_set_bar(const struct device *dev, uint8_t funcno,
 			    struct pcie_epf_bar_s *bar)
@@ -158,13 +154,17 @@ static int litepcie_start(const struct device *dev)
 	uint32_t control = EPC_LINK_ENABLE | EPC_BAR_ENABLE;
 	bool shadow = data->bar_shadow != NULL;
 
-	if (!data->bar_set || (!data->bar_memory && !shadow)) {
+	if (!data->bar_set || (!data->bar_memory && !shadow && !data->bar_trap) ||
+	    (shadow && data->bar_trap)) {
 		return -EINVAL;
 	}
-	if (shadow) {
+	if (data->bar_trap || shadow) {
 		control |= EPC_BAR_TRAP;
 	}
 	sys_write32(control, cfg->base + EPC_CONTROL);
+	if (cfg->has_irq) {
+		sys_write32(data->bar_trap ? 1U : 0U, cfg->base + EPC_EV_ENABLE);
+	}
 	if (shadow && data->bar_tid == NULL) {
 		atomic_set(&data->bar_run, 1);
 		data->bar_tid = k_thread_create(&data->bar_thread, cfg->bar_stack,
@@ -200,6 +200,18 @@ static const struct pcie_epc_features_s *litepcie_features(const struct device *
 	return funcno == 0U ? &data->features : NULL;
 }
 
+static int litepcie_bar_access_enable(const struct device *dev, uint8_t funcno, uint8_t bar,
+				      bool enable)
+{
+	struct litepcie_data *data = dev->data;
+
+	if (funcno != 0U || bar != 0U) {
+		return -EINVAL;
+	}
+	data->bar_trap = enable;
+	return 0;
+}
+
 /* The byte selects of a Dword as the offset and the size of the access, 0 if they have holes */
 static uint8_t litepcie_sel_size(uint32_t sel, uint8_t *first)
 {
@@ -214,8 +226,17 @@ static uint8_t litepcie_sel_size(uint32_t sel, uint8_t *first)
 	return (sel == (BIT_MASK(size) << *first)) ? size : 0U;
 }
 
+static void litepcie_access_irq_enable(const struct device *dev)
+{
+	const struct litepcie_config *cfg = dev->config;
+
+	if (cfg->has_irq) {
+		sys_write32(1U, cfg->base + EPC_EV_ENABLE);
+	}
+}
+
 static int litepcie_bar_access_get(const struct device *dev, uint8_t funcno,
-				   struct litepcie_access *access)
+				   struct pcie_epc_bar_access *access)
 {
 	const struct litepcie_config *cfg = dev->config;
 	uint32_t info;
@@ -226,25 +247,28 @@ static int litepcie_bar_access_get(const struct device *dev, uint8_t funcno,
 	}
 	info = sys_read32(cfg->base + EPC_ACCESS_INFO);
 	if ((info & EPC_ACCESS_PENDING) == 0U) {
+		litepcie_access_irq_enable(dev);
 		return -EAGAIN;
 	}
 	/* The request holds until it is completed, a reset of the link withdraws it */
 	access->id = EPC_ACCESS_ID(info);
+	access->bar = 0U;
 	access->write = (info & EPC_ACCESS_WRITE) != 0U;
 	access->size = litepcie_sel_size(EPC_ACCESS_SEL(info), &first);
 	access->offset = sys_read32(cfg->base + EPC_ACCESS_OFFSET) + first;
 	access->value = sys_read32(cfg->base + EPC_ACCESS_DATA) >> (8U * first);
 	if (access->size < 4U) {
-		access->value &= BIT_MASK(8U * access->size);
+		access->value &= BIT64_MASK(8U * access->size);
 	}
 	if (sys_read32(cfg->base + EPC_ACCESS_INFO) != info) {
+		litepcie_access_irq_enable(dev);
 		return -EAGAIN;
 	}
 	return 0;
 }
 
 static int litepcie_bar_access_complete(const struct device *dev, uint8_t funcno,
-					const struct litepcie_access *access, int status)
+					const struct pcie_epc_bar_access *access, int status)
 {
 	const struct litepcie_config *cfg = dev->config;
 	uint32_t info;
@@ -256,6 +280,7 @@ static int litepcie_bar_access_complete(const struct device *dev, uint8_t funcno
 	}
 	info = sys_read32(cfg->base + EPC_ACCESS_INFO);
 	if ((info & EPC_ACCESS_PENDING) == 0U || EPC_ACCESS_ID(info) != access->id) {
+		litepcie_access_irq_enable(dev);
 		return -ESTALE;
 	}
 	(void)litepcie_sel_size(EPC_ACCESS_SEL(info), &first);
@@ -264,6 +289,7 @@ static int litepcie_bar_access_complete(const struct device *dev, uint8_t funcno
 	}
 	sys_write32((uint32_t)access->value << (8U * first), cfg->base + EPC_ACCESS_RESPONSE);
 	sys_write32(done, cfg->base + EPC_ACCESS_DONE);
+	litepcie_access_irq_enable(dev);
 	return 0;
 }
 
@@ -272,7 +298,7 @@ static void litepcie_bar_service(void *p1, void *p2, void *p3)
 {
 	const struct device *dev = p1;
 	struct litepcie_data *data = dev->data;
-	struct litepcie_access access;
+	struct pcie_epc_bar_access access;
 
 	ARG_UNUSED(p2);
 	ARG_UNUSED(p3);
@@ -392,7 +418,19 @@ static DEVICE_API(pcie_epc, litepcie_api) = {
 	.start = litepcie_start,
 	.stop = litepcie_stop,
 	.get_features = litepcie_features,
+	.bar_access_enable = litepcie_bar_access_enable,
+	.bar_access_get = litepcie_bar_access_get,
+	.bar_access_complete = litepcie_bar_access_complete,
 };
+
+static __maybe_unused void litepcie_isr(const struct device *dev)
+{
+	const struct litepcie_config *cfg = dev->config;
+
+	/* The source is a level: it stays masked until the function has taken the access */
+	sys_write32(0U, cfg->base + EPC_EV_ENABLE);
+	pcie_epc_bar_access_notify(dev, 0U);
+}
 
 static int litepcie_init(const struct device *dev)
 {
@@ -417,6 +455,8 @@ static int litepcie_init(const struct device *dev)
 	data->features.bar_fixed_size[0] = cfg->bar_size;
 	data->features.align = 4U;
 	data->features.msi_capable = 1U;
+	data->features.bar_access = 1U;
+	data->features.bar_access_notifier = cfg->has_irq ? 1U : 0U;
 
 	if (cfg->ob_size != 0U) {
 		info = sys_read32(cfg->base + EPC_OB_INFO);
@@ -432,8 +472,20 @@ static int litepcie_init(const struct device *dev)
 			return ret;
 		}
 	}
+
+	if (cfg->has_irq) {
+		cfg->irq_config();
+	}
 	return 0;
 }
+
+#define LITEPCIE_IRQ_CONFIG(n)                                                                     \
+	static void litepcie_irq_config_##n(void)                                                  \
+	{                                                                                          \
+		IRQ_CONNECT(DT_INST_IRQN(n), DT_INST_IRQ(n, priority), litepcie_isr,               \
+			    DEVICE_DT_INST_GET(n), 0);                                             \
+		irq_enable(DT_INST_IRQN(n));                                                       \
+	}
 
 #if CONFIG_PCIE_EPC_LITEPCIE_DMA_HEAP_SIZE > 0
 K_HEAP_DEFINE(litepcie_dmaheap, CONFIG_PCIE_EPC_LITEPCIE_DMA_HEAP_SIZE);
@@ -443,6 +495,7 @@ K_HEAP_DEFINE(litepcie_dmaheap, CONFIG_PCIE_EPC_LITEPCIE_DMA_HEAP_SIZE);
 #endif
 
 #define LITEPCIE_DEFINE(n)                                                                         \
+	IF_ENABLED(DT_INST_IRQ_HAS_IDX(n, 0), (LITEPCIE_IRQ_CONFIG(n)))                           \
 	K_THREAD_STACK_DEFINE(litepcie_bar_stack_##n, CONFIG_PCIE_EPC_LITEPCIE_BAR_STACK_SIZE);    \
 	SYS_BITARRAY_DEFINE_STATIC(litepcie_ob_bitmap_##n, EPC_OB_MAX_SLOTS);                      \
 	static struct litepcie_data litepcie_data_##n = {                                          \
@@ -456,6 +509,9 @@ K_HEAP_DEFINE(litepcie_dmaheap, CONFIG_PCIE_EPC_LITEPCIE_DMA_HEAP_SIZE);
 		.ob_size = COND_CODE_1(DT_INST_REG_HAS_IDX(n, 1),                                  \
 				       (DT_INST_REG_SIZE_BY_IDX(n, 1)), (0U)),                     \
 		.bar_size = DT_INST_PROP(n, bar0_size),                                            \
+		.has_irq = DT_INST_IRQ_HAS_IDX(n, 0),                                              \
+		.irq_config = COND_CODE_1(DT_INST_IRQ_HAS_IDX(n, 0),                               \
+					  (litepcie_irq_config_##n), (NULL)),                      \
 		.dmaheap = LITEPCIE_DMAHEAP,                                                       \
 		.bar_stack = litepcie_bar_stack_##n,                                               \
 	};                                                                                         \
