@@ -163,18 +163,17 @@ struct pcie_epc_event_ops_s {
 	int (*bme)(struct pcie_epf_device_s *epf);
 };
 
-/* struct pcie_epf_msix_tbl_s - Represents the MSIX table entry structure
- *
- * msg_addr: Writes to this address will trigger MSIX interrupt in host
- * msg_data: Data that should be written to msg_addr to trigger MSIX
- *   interrupt
- * vector_ctrl: Identifies if the function is prohibited from sending a
- *   message using this MSIX table entry
+/**
+ * @brief Represents the MSIX table entry structure
  */
-
 struct pcie_epf_msix_tbl_s {
+	/** Writes to this address will trigger MSIX interrupt in host */
 	uint64_t msg_addr;
+	/** Data that should be written to msg_addr to trigger MSIX interrupt */
 	uint32_t msg_data;
+	/** Identifies if the function is prohibited from sending a message
+	 *  using this MSIX table entry
+	 */
 	uint32_t vector_ctrl;
 };
 
@@ -184,25 +183,21 @@ struct pcie_epf_msix_tbl_s {
  *
  *   Invoke to allocate memory for the PCI EPF register space.
  *
- * Input Parameters:
- *   epf     - The EPF device to whom allocate the memory
- *   barno   - The BAR number corresponding to the allocated register space
- *   size    - The size of the memory that has to be allocated
- *   align   - Alignment size for the allocation region
+ * @param epf   The EPF device to whom allocate the memory
+ * @param barno The BAR number corresponding to the allocated register space
+ * @param size  The size of the memory that has to be allocated
+ * @param align Alignment size for the allocation region
  *
  * @return space address malloced if success, otherwise NULL
  */
 void *pcie_epf_alloc_space(struct pcie_epf_device_s *epf, int barno, size_t size, size_t align);
 
 /**
- *   Free the allocated PCI EPF register space
+ * @brief Free the allocated PCI EPF register space
  *
- *   Invoke to free the allocated PCI EPF register space.
- *
- * Input Parameters:
- *   epf    - The EPF device from whom to free the memory
- *   barno  - The BAR number corresponding to the register space
- *   addr   - The virtual address of the PCI EPF register space
+ * @param epf   The EPF device from whom to free the memory
+ * @param barno The BAR number corresponding to the register space
+ * @param addr  The virtual address of the PCI EPF register space
  */
 void pcie_epf_free_space(struct pcie_epf_device_s *epf, int barno, void *addr);
 
