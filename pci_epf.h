@@ -45,47 +45,45 @@
  * Public Types
  ****************************************************************************/
 
-/* struct pcie_epf_header_s - Represents standard configuration header
- *
- * vendorid: Identifies device manufacturer
- * deviceid: Identifies a particular device
- * revid: Specifies a device-specific revision identifier
- * progif_code: Identifies a specific register-level programming interface
- * subclass_code: Identifies more specifically the function of the device
- * baseclass_code: Broadly classifies the type of function the device
- * performs
- * cache_line_size: Specifies the system cacheline size in units of DWORDs
- * interrupt_pin: Interrupt pin the device (or device function) uses
- * subsys_vendor_id: Vendor of the add-in card or subsystem
- * subsys_id: Id specific to vendor
+/**
+ * @brief Represents standard configuration header
  */
-
 struct pcie_epf_header_s {
+	/** Identifies device manufacturer */
 	uint16_t vendorid;
+	/** Identifies a particular device */
 	uint16_t deviceid;
+	/** Specifies a device-specific revision identifier */
 	uint8_t revid;
+	/** Identifies a specific register-level programming interface */
 	uint8_t progif_code;
+	/** Identifies more specifically the function of the device */
 	uint8_t subclass_code;
+	/** Broadly classifies the type of function the device performs */
 	uint8_t baseclass_code;
+	/** Specifies the system cacheline size in units of DWORDs */
 	uint8_t cache_line_size;
+	/** Interrupt pin the device (or device function) uses */
 	uint8_t interrupt_pin;
+	/** Vendor of the add-in card or subsystem */
 	uint16_t subsys_vendor_id;
+	/** Id specific to vendor */
 	uint16_t subsys_id;
 };
 
-/* struct pcie_epf_bar_s - Represents the BAR of EPF device
- *
- * phys_addr: Physical address value that should be mapped to the BAR
- * addr: Virtual address pointer corresponding to the phys_addr
- * size: The size of the address space present in BAR
- * barno: BAR number
- * flags: Flags that are set for the BAR
+/**
+ * @brief Represents the BAR of EPF device
  */
 struct pcie_epf_bar_s {
+	/** Physical address that should be mapped to the BAR */
 	uintptr_t phys_addr;
+	/** Virtual address corresponding to the phys_addr */
 	void *addr;
+	/** The size of the address space present in BAR */
 	size_t size;
+	/** BAR number */
 	int barno;
+	/** Flags that are set for the BAR */
 	int flags;
 };
 
@@ -94,35 +92,33 @@ struct pcie_epf_device_id_s {
 	unsigned long driver_data;
 };
 
-/* struct pcie_epf_device_s - Represents the PCI EPF device
+/**
+ * @brief Represents the PCI EPF device
  *
  * name: The name of the PCI EPF device
- * header: Represents standard configuration header
- * bar: Represents the BAR of EPF device
- * msi_interrupts: Number of MSI interrupts required by this function
- * msix_interrupts: Number of MSI-X interrupts required by this function
- * funcno: Unique (physical) function number within this endpoint device
- * epc: The EPC device to which this EPF device is bound
  * driver: The EPF driver to which this EPF device is bound
  * id: Pointer to the EPF device ID
  * node: To add pci_epf as a queue of PCI endpoint functions to
  *   pcie_epc_ctrl_s
  * lock: mutex to protect pcie_epf_ops_s
- * is_bound: Indicates if bind notification to function driver has been
- *   invoked
- * event_ops: Callbacks for capturing the EPC events
  * priv: The private data
  */
 
 struct pcie_epf_device_s {
 	const char *name;
 	const char *epc_name;
+	/** Represents standard configuration header */
 	struct pcie_epf_header_s *header;
+	/** Represents the BAR of EPF device */
 	struct pcie_epf_bar_s bar[PCI_STD_NUM_BARS];
+	/** Number of MSI interrupts required by this function */
 	uint8_t msi_interrupts;
+	/** Number of MSI-X interrupts required by this function */
 	uint16_t msix_interrupts;
+	/** Unique (physical) function number within this endpoint device */
 	uint8_t funcno;
 
+	/** The EPC device to which this EPF device is bound */
 	struct pcie_epc_ctrl_s *epc;
 	struct pcie_epf_driver_s *driver;
 	const struct pcie_epf_device_id_s *id;
@@ -132,35 +128,36 @@ struct pcie_epf_device_s {
 	/* Mutex to protect against concurrent access of pcie_epf_ops_s */
 
 	mutex_t lock;
+	/** Indicates if bind notification to function driver has been invoked */
 	bool is_bound;
+	/** Callbacks for capturing the EPC events */
 	const struct pcie_epc_event_ops_s *event_ops;
 	void *priv;
 };
 
-/* struct pcie_epf_ops_s - Set of function pointers for performing EPF
- *   operations
- *
- * bind: Ops to perform when a EPC device has been bound to EPF device
- * unbind: Ops to perform when a binding has been lost between a EPC device
- *   and EPF device
+/**
+ * @brief Set of function pointers for performing EPF operations
  */
 struct pcie_epf_ops_s {
+	/** Ops to perform when a EPC device has been bound to EPF device */
 	int (*bind)(struct pcie_epf_device_s *epf);
+	/** Ops to perform when a binding has been lost between a EPC device and EPF device */
 	void (*unbind)(struct pcie_epf_device_s *epf);
 };
 
-/* struct pcie_epc_event_ops_s - Callbacks for capturing the EPC events
+/**
+ * @brief Callbacks for capturing the EPC events
  *
- * core_init: Callback for the EPC initialization complete event
- * link_up: Callback for the EPC link up event
- * link_down: Callback for the EPC link down event
- * bme: Callback for the EPC BME (Bus Master Enable) event
  */
 struct pcie_epc_event_ops_s {
-	int (*core_init)(struct pcie_epf_device_s *epf);
-	int (*link_up)(struct pcie_epf_device_s *epf);
-	int (*link_down)(struct pcie_epf_device_s *epf);
-	int (*bme)(struct pcie_epf_device_s *epf);
+	/** Callback for the EPC initialization complete event */
+	void (*core_init)(struct pcie_epf_device_s *epf);
+	/** Callback for the EPC link up event */
+	void (*link_up)(struct pcie_epf_device_s *epf);
+	/** Callback for the EPC link down event */
+	void (*link_down)(struct pcie_epf_device_s *epf);
+	/** Callback for the EPC BME (Bus Master Enable) event */
+	void (*bme)(struct pcie_epf_device_s *epf);
 };
 
 /**
