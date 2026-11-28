@@ -47,26 +47,26 @@ enum pcie_epc_irq_type {
  */
 struct pcie_epc_features_s {
 	/** Indicate if the EPC device can notify EPF driver on link up */
-	unsigned int linkup_notifier : 1;
+	unsigned int linkup_notifier: 1;
 	/** Indicate cores that can notify about their availability for
 	 *  initialization
 	 */
-	unsigned int core_init_notifier : 1;
+	unsigned int core_init_notifier: 1;
 	/** Indicate if the endpoint function has MSI capability */
-	unsigned int msi_capable : 1;
+	unsigned int msi_capable: 1;
 	/** Indicate if the endpoint function has MSI-X capability */
-	unsigned int msix_capable : 1;
+	unsigned int msix_capable: 1;
 	/** Indicate if pcie_epc_add_capability() is supported */
-	unsigned int capability_writable : 1;
+	unsigned int capability_writable: 1;
 	/** Supports ordered BAR requests. A controller with legacy interrupts
 	 *  also controls their level with pcie_epc_set_legacy_irq().
 	 */
-	unsigned int bar_access : 1;
+	unsigned int bar_access: 1;
 	/** Indicate if the EPC device notifies the EPF driver of a host access
 	 *  to a software-serviced BAR. Without it the EPF driver polls
 	 *  pcie_epc_bar_access_get().
 	 */
-	unsigned int bar_access_notifier : 1;
+	unsigned int bar_access_notifier: 1;
 	/** Bitmap to indicate reserved BAR unavailable to function driver */
 	uint8_t bar_reserved;
 	/** Bitmap to indicate fixed 64bit BARs */
@@ -106,27 +106,23 @@ __subsystem struct pcie_epc_driver_api {
 	int (*write_header)(const struct device *dev, uint8_t funcno,
 			    struct pcie_epf_header_s *hdr);
 	/** Ops to append a capability to the capability list of a function */
-	int (*add_capability)(const struct device *dev, uint8_t funcno,
-			      uint8_t id, const void *body, size_t len);
+	int (*add_capability)(const struct device *dev, uint8_t funcno, uint8_t id,
+			      const void *body, size_t len);
 	/** Ops to remove the capabilities added with add_capability */
 	void (*clear_capabilities)(const struct device *dev, uint8_t funcno);
 	/** Ops to configure the BAR */
-	int (*set_bar)(const struct device *dev, uint8_t funcno,
-		       struct pcie_epf_bar_s *bar);
+	int (*set_bar)(const struct device *dev, uint8_t funcno, struct pcie_epf_bar_s *bar);
 	/** Ops to reset the BAR */
-	void (*clear_bar)(const struct device *dev, uint8_t funcno,
-			  struct pcie_epf_bar_s *bar);
+	void (*clear_bar)(const struct device *dev, uint8_t funcno, struct pcie_epf_bar_s *bar);
 	/** Ops to map CPU address to PCI address */
-	int (*map_addr)(const struct device *dev, uint8_t funcno,
-			uintptr_t addr, uint64_t pci_addr, size_t size);
+	int (*map_addr)(const struct device *dev, uint8_t funcno, uintptr_t addr, uint64_t pci_addr,
+			size_t size);
 	/** Ops to unmap CPU address and PCI address */
-	void (*unmap_addr)(const struct device *dev, uint8_t funcno,
-			   uintptr_t addr);
+	void (*unmap_addr)(const struct device *dev, uint8_t funcno, uintptr_t addr);
 	/** Ops to set the requested number of MSI interrupts in the MSI
 	 *  capability register
 	 */
-	int (*set_msi)(const struct device *dev, uint8_t funcno,
-		       uint8_t interrupts);
+	int (*set_msi)(const struct device *dev, uint8_t funcno, uint8_t interrupts);
 	/** Ops to get the number of MSI interrupts allocated by the RC from
 	 *  the MSI capability register
 	 */
@@ -134,45 +130,42 @@ __subsystem struct pcie_epc_driver_api {
 	/** Ops to set the requested number of MSI-X interrupts in the MSI-X
 	 *  capability register
 	 */
-	int (*set_msix)(const struct device *dev, uint8_t funcno,
-			uint16_t interrupts, int barno, uint32_t offset);
+	int (*set_msix)(const struct device *dev, uint8_t funcno, uint16_t interrupts, int barno,
+			uint32_t offset);
 	/** Ops to get the number of MSI-X interrupts allocated by the RC
 	 *  from the MSI-X capability register
 	 */
 	int (*get_msix)(const struct device *dev, uint8_t funcno);
 	/** Ops to raise a legacy, MSI or MSI-X interrupt */
-	int (*raise_irq)(const struct device *dev, uint8_t funcno,
-			 enum pcie_epc_irq_type type,
+	int (*raise_irq)(const struct device *dev, uint8_t funcno, enum pcie_epc_irq_type type,
 			 uint16_t interrupt_num);
 	/** Ops to map physical address to MSI address and return MSI data */
-	int (*map_msi_irq)(const struct device *dev, uint8_t funcno,
-			   uintptr_t phys_addr, uint8_t interrupt_num,
-			   uint32_t entry_size, uint32_t *msi_data,
+	int (*map_msi_irq)(const struct device *dev, uint8_t funcno, uintptr_t phys_addr,
+			   uint8_t interrupt_num, uint32_t entry_size, uint32_t *msi_data,
 			   uint32_t *msi_addr_offset);
 	/** Ops to start the PCI link */
 	int (*start)(const struct device *dev);
 	/** Ops to stop the PCI link */
 	int (*stop)(const struct device *dev);
 	/** Ops to get the features supported by the EPC */
-	const struct pcie_epc_features_s *
-	(*get_features)(const struct device *dev, uint8_t funcno);
+	const struct pcie_epc_features_s *(*get_features)(const struct device *dev, uint8_t funcno);
 	/** Enable software handling of host accesses to a BAR */
 	int (*bar_access_enable)(const struct device *dev, uint8_t funcno, uint8_t bar,
 				 bool enable);
 	/** Get the next outstanding host access */
 	int (*bar_access_get)(const struct device *dev, uint8_t funcno,
-			     struct pcie_epc_bar_access *access);
+			      struct pcie_epc_bar_access *access);
 	/** Complete the outstanding access */
 	int (*bar_access_complete)(const struct device *dev, uint8_t funcno,
-				  const struct pcie_epc_bar_access *access, int status);
+				   const struct pcie_epc_bar_access *access, int status);
 	/** Set the level of the legacy interrupt */
 	int (*set_legacy_irq)(const struct device *dev, uint8_t funcno, bool asserted);
 
 	/** Ops to transfer data between mapped Host memory and device memory
 	 *  with "System DMA"
 	 */
-	int (*dma_xfer)(const struct device *dev, uintptr_t mapped_addr,
-			uintptr_t local_addr, uint32_t size, bool fromdev);
+	int (*dma_xfer)(const struct device *dev, uintptr_t mapped_addr, uintptr_t local_addr,
+			uint32_t size, bool fromdev);
 };
 
 /**
@@ -193,8 +186,7 @@ __subsystem struct pcie_epc_driver_api {
  * @retval -EBUSY Controller is started
  * @retval -ENOTSUP Operation is unsupported
  */
-int pcie_epc_bar_access_enable(const struct device *dev, uint8_t funcno, uint8_t bar,
-			       bool enable);
+int pcie_epc_bar_access_enable(const struct device *dev, uint8_t funcno, uint8_t bar, bool enable);
 
 /**
  * @brief Retrieve a host BAR access without waiting
@@ -208,7 +200,7 @@ int pcie_epc_bar_access_enable(const struct device *dev, uint8_t funcno, uint8_t
  * @retval -ENOTSUP Operation is unsupported
  */
 int pcie_epc_bar_access_get(const struct device *dev, uint8_t funcno,
-			  struct pcie_epc_bar_access *access);
+			    struct pcie_epc_bar_access *access);
 
 /**
  * @brief Complete a host BAR access
@@ -223,7 +215,7 @@ int pcie_epc_bar_access_get(const struct device *dev, uint8_t funcno,
  * @retval -ENOTSUP Operation is unsupported
  */
 int pcie_epc_bar_access_complete(const struct device *dev, uint8_t funcno,
-			       const struct pcie_epc_bar_access *access, int status);
+				 const struct pcie_epc_bar_access *access, int status);
 
 /**
  * @brief Assert or deassert the function's legacy interrupt
@@ -291,9 +283,9 @@ struct pcie_epc_config {
  *
  * @param inst Devicetree instance number
  */
-#define PCIE_EPC_DT_INST_CONFIG_INIT(inst)				\
-	{								\
-		.max_functions = DT_INST_PROP(inst, max_functions),	\
+#define PCIE_EPC_DT_INST_CONFIG_INIT(inst)                                                         \
+	{                                                                                          \
+		.max_functions = DT_INST_PROP(inst, max_functions),                                \
 	}
 
 /**
@@ -337,8 +329,7 @@ struct pcie_epc_ctrl_s {
  *
  * @return BAR number on success, negative errno on failure
  */
-int pcie_epc_get_next_free_bar(const struct pcie_epc_features_s *epc_features,
-			       int barno);
+int pcie_epc_get_next_free_bar(const struct pcie_epc_features_s *epc_features, int barno);
 
 /**
  * @brief Get the first unreserved BAR
@@ -364,8 +355,7 @@ int pcie_epc_get_next_free_bar(const struct pcie_epc_features_s *epc_features,
  *
  * @return EPC features on success, NULL on failure
  */
-const struct pcie_epc_features_s *
-pcie_epc_get_features(const struct device *dev, uint8_t funcno);
+const struct pcie_epc_features_s *pcie_epc_get_features(const struct device *dev, uint8_t funcno);
 
 /**
  * @brief Stop the PCI link
@@ -412,8 +402,8 @@ int pcie_epc_start(const struct device *dev);
  * @retval -EINVAL Invalid argument
  * @retval -ENOTSUP Operation is unsupported
  */
-int pcie_epc_raise_irq(const struct device *dev, uint8_t funcno,
-		       enum pcie_epc_irq_type type, uint16_t interrupt_num);
+int pcie_epc_raise_irq(const struct device *dev, uint8_t funcno, enum pcie_epc_irq_type type,
+		       uint16_t interrupt_num);
 
 /**
  * @brief Map physical address to MSI address and return MSI data
@@ -440,9 +430,8 @@ int pcie_epc_raise_irq(const struct device *dev, uint8_t funcno,
  * @retval -EINVAL Invalid argument
  * @retval -ENOTSUP Operation is unsupported
  */
-int pcie_epc_map_msi_irq(const struct device *dev, uint8_t funcno,
-			 uintptr_t phys_addr, uint8_t interrupt_num,
-			 uint32_t entry_size, uint32_t *msi_data,
+int pcie_epc_map_msi_irq(const struct device *dev, uint8_t funcno, uintptr_t phys_addr,
+			 uint8_t interrupt_num, uint32_t entry_size, uint32_t *msi_data,
 			 uint32_t *msi_addr_offset);
 
 /**
@@ -470,8 +459,7 @@ int pcie_epc_get_msi(const struct device *dev, uint8_t funcno);
  * @retval -EINVAL Invalid argument
  * @retval -ENOTSUP Operation is unsupported
  */
-int pcie_epc_set_msi(const struct device *dev, uint8_t funcno,
-		     uint8_t interrupts);
+int pcie_epc_set_msi(const struct device *dev, uint8_t funcno, uint8_t interrupts);
 
 /**
  * @brief Get the number of MSI-X interrupt numbers allocated
@@ -500,8 +488,8 @@ int pcie_epc_get_msix(const struct device *dev, uint8_t funcno);
  * @retval -EINVAL Invalid argument
  * @retval -ENOTSUP Operation is unsupported
  */
-int pcie_epc_set_msix(const struct device *dev, uint8_t funcno,
-		      uint16_t interrupts, int barno, uint32_t offset);
+int pcie_epc_set_msix(const struct device *dev, uint8_t funcno, uint16_t interrupts, int barno,
+		      uint32_t offset);
 
 /**
  * @brief Unmap CPU address from PCI address
@@ -512,8 +500,7 @@ int pcie_epc_set_msix(const struct device *dev, uint8_t funcno,
  * @param funcno    The physical endpoint function number in the EPC device
  * @param phys_addr Physical address of the local system
  */
-void pcie_epc_unmap_addr(const struct device *dev, uint8_t funcno,
-			 uintptr_t phys_addr);
+void pcie_epc_unmap_addr(const struct device *dev, uint8_t funcno, uintptr_t phys_addr);
 
 /**
  * @brief Map CPU address to PCI address
@@ -531,8 +518,8 @@ void pcie_epc_unmap_addr(const struct device *dev, uint8_t funcno,
  * @retval -EINVAL Invalid argument
  * @retval -ENOTSUP Operation is unsupported
  */
-int pcie_epc_map_addr(const struct device *dev, uint8_t funcno,
-		      uintptr_t phys_addr, uint64_t pci_addr, size_t size);
+int pcie_epc_map_addr(const struct device *dev, uint8_t funcno, uintptr_t phys_addr,
+		      uint64_t pci_addr, size_t size);
 
 /**
  * @brief Reset the BAR
@@ -543,8 +530,7 @@ int pcie_epc_map_addr(const struct device *dev, uint8_t funcno,
  * @param funcno The physical endpoint function number in the EPC device
  * @param bar    The struct bar that contains the BAR information
  */
-void pcie_epc_clear_bar(const struct device *dev, uint8_t funcno,
-			struct pcie_epf_bar_s *bar);
+void pcie_epc_clear_bar(const struct device *dev, uint8_t funcno, struct pcie_epf_bar_s *bar);
 
 /**
  * @brief Configure BAR in order for host to assign PCI addr space
@@ -559,8 +545,7 @@ void pcie_epc_clear_bar(const struct device *dev, uint8_t funcno,
  * @retval -EINVAL Invalid argument
  * @retval -ENOTSUP Operation is unsupported
  */
-int pcie_epc_set_bar(const struct device *dev, uint8_t funcno,
-		     struct pcie_epf_bar_s *bar);
+int pcie_epc_set_bar(const struct device *dev, uint8_t funcno, struct pcie_epf_bar_s *bar);
 
 /**
  * @brief Write standard configuration header
@@ -609,8 +594,7 @@ int pcie_epc_write_header(const struct device *dev, uint8_t funcno,
  * @retval -ENOENT All function numbers of the EPC device are in use
  * @retval -errno Other negative errno returned by the bind operation
  */
-int pcie_epc_add_epf(const struct device *dev,
-		     struct pcie_epf_device_s *epf);
+int pcie_epc_add_epf(const struct device *dev, struct pcie_epf_device_s *epf);
 
 /**
  * @brief Remove PCI endpoint function from endpoint controller
@@ -633,8 +617,7 @@ int pcie_epc_add_epf(const struct device *dev,
  * @retval -EINVAL Invalid device or function binding
  * @retval -EBUSY The controller is started
  */
-int pcie_epc_remove_epf(const struct device *dev,
-			struct pcie_epf_device_s *epf);
+int pcie_epc_remove_epf(const struct device *dev, struct pcie_epf_device_s *epf);
 
 /**
  * @brief Notify the EPF devices that the EPC device has established a
@@ -703,8 +686,8 @@ void pcie_epc_bme_notify(const struct device *dev);
  * @retval -ENOSPC The capability does not fit in the configuration space
  * @retval -ENOTSUP The EPC device cannot add capabilities
  */
-int pcie_epc_add_capability(const struct device *dev, uint8_t funcno,
-			    uint8_t id, const void *body, size_t len);
+int pcie_epc_add_capability(const struct device *dev, uint8_t funcno, uint8_t id, const void *body,
+			    size_t len);
 
 /**
  * @brief Notify the EPF device of a host access to a software-serviced BAR
@@ -751,8 +734,7 @@ int pcie_epc_init(const struct device *dev, struct k_heap *dmaheap);
  * @retval 0 Success
  * @retval -EINVAL Invalid window geometry or insufficient bitmap capacity
  */
-int pcie_epc_mem_multi_init(const struct device *dev,
-			    struct pcie_epc_mem_s *mem,
+int pcie_epc_mem_multi_init(const struct device *dev, struct pcie_epc_mem_s *mem,
 			    unsigned int num_windows);
 
 /**
@@ -769,9 +751,8 @@ int pcie_epc_mem_multi_init(const struct device *dev,
  * @retval 0 Success
  * @retval -EINVAL Invalid window geometry or insufficient bitmap capacity
  */
-int pcie_epc_mem_init(const struct device *dev, struct pcie_epc_mem_s *mem,
-		      void *virt, uintptr_t phys, size_t size,
-		      size_t page_size);
+int pcie_epc_mem_init(const struct device *dev, struct pcie_epc_mem_s *mem, void *virt,
+		      uintptr_t phys, size_t size, size_t page_size);
 
 /**
  * @brief Cleanup the address spaces of the endpoint controller
@@ -792,8 +773,7 @@ void pcie_epc_mem_exit(const struct device *dev);
  *
  * @return The virtual address of the allocated space, NULL on failure
  */
-void *pcie_epc_mem_alloc_addr(const struct device *dev, uintptr_t *phys,
-			      size_t size);
+void *pcie_epc_mem_alloc_addr(const struct device *dev, uintptr_t *phys, size_t size);
 
 /**
  * @brief Free the allocated memory address
@@ -804,8 +784,7 @@ void *pcie_epc_mem_alloc_addr(const struct device *dev, uintptr_t *phys,
  * @param phys_addr The allocated physical address
  * @param size      The size of the allocated address space
  */
-void pcie_epc_mem_free_addr(const struct device *dev, uintptr_t phys_addr,
-			    size_t size);
+void pcie_epc_mem_free_addr(const struct device *dev, uintptr_t phys_addr, size_t size);
 
 /**
  * @brief Allocate memory from the EPC DMA heap
@@ -826,8 +805,7 @@ void *pcie_epc_dma_alloc(const struct device *dev, size_t size);
  *
  * @return Pointer to the allocated memory, NULL on failure
  */
-void *pcie_epc_dma_memalign(const struct device *dev, size_t alignment,
-			    size_t size);
+void *pcie_epc_dma_memalign(const struct device *dev, size_t alignment, size_t size);
 
 /**
  * @brief Free memory allocated from the EPC DMA heap
