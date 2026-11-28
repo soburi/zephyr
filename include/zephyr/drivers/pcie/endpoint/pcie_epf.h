@@ -76,43 +76,8 @@ struct pcie_epf_bar_s {
 	int flags;
 };
 
-struct pcie_epf_device_s;
-
-/**
- * @brief Set of function pointers for performing EPF operations
- */
-struct pcie_epf_ops_s {
-	/** Ops to perform when a EPC device has been bound to EPF device */
-	int (*bind)(struct pcie_epf_device_s *epf);
-	/** Ops to perform when a binding has been lost between a EPC device
-	 *  and EPF device
-	 */
-	void (*unbind)(struct pcie_epf_device_s *epf);
-};
-
-/**
- * @brief Callbacks for capturing the EPC events
- *
- * The EPC device raises the events in the context it detects them in, which
- * can be an ISR. The callbacks run in that context with the EPF list
- * spinlock of the EPC device held: they must not block or call EPC APIs, and
- * defer the processing to a thread. The function driver guards its own state
- * against the callbacks.
- */
-struct pcie_epc_event_ops_s {
-	/** Callback for the EPC initialization complete event */
-	void (*core_init)(struct pcie_epf_device_s *epf);
-	/** Callback for the EPC link up event */
-	void (*link_up)(struct pcie_epf_device_s *epf);
-	/** Callback for the EPC link down event */
-	void (*link_down)(struct pcie_epf_device_s *epf);
-	/** Callback for the EPC BME (Bus Master Enable) event */
-	void (*bme)(struct pcie_epf_device_s *epf);
-	/** Callback for a host access waiting on a software-serviced BAR;
-	 *  retrieve the access with pcie_epc_bar_access_get() in a thread.
-	 */
-	void (*bar_access)(struct pcie_epf_device_s *epf);
-};
+struct pcie_epf_ops_s;
+struct pcie_epc_event_ops_s;
 
 /**
  * @brief Represents the PCI EPF device
@@ -143,6 +108,40 @@ struct pcie_epf_device_s {
 };
 
 /**
+ * @brief Set of function pointers for performing EPF operations
+ */
+struct pcie_epf_ops_s {
+	/** Ops to perform when a EPC device has been bound to EPF device */
+	int (*bind)(struct pcie_epf_device_s *epf);
+	/** Ops to perform when a binding has been lost between a EPC device and EPF device */
+	void (*unbind)(struct pcie_epf_device_s *epf);
+};
+
+/**
+ * @brief Callbacks for capturing the EPC events
+ *
+ * The EPC device raises the events in the context it detects them in, which
+ * can be an ISR. The callbacks run in that context with the EPF list
+ * spinlock of the EPC device held: they must not block or call EPC APIs, and
+ * defer the processing to a thread. The function driver guards its own state
+ * against the callbacks.
+ */
+struct pcie_epc_event_ops_s {
+	/** Callback for the EPC initialization complete event */
+	void (*core_init)(struct pcie_epf_device_s *epf);
+	/** Callback for the EPC link up event */
+	void (*link_up)(struct pcie_epf_device_s *epf);
+	/** Callback for the EPC link down event */
+	void (*link_down)(struct pcie_epf_device_s *epf);
+	/** Callback for the EPC BME (Bus Master Enable) event */
+	void (*bme)(struct pcie_epf_device_s *epf);
+	/** Callback for a host access waiting on a software-serviced BAR;
+	 *  retrieve the access with pcie_epc_bar_access_get() in a thread.
+	 */
+	void (*bar_access)(struct pcie_epf_device_s *epf);
+};
+
+/**
  * @brief Represents the MSIX table entry structure
  */
 struct pcie_epf_msix_tbl_s {
@@ -169,8 +168,7 @@ struct pcie_epf_msix_tbl_s {
  *
  * @return Address of the allocated space, NULL on failure
  */
-void *pcie_epf_alloc_space(struct pcie_epf_device_s *epf, int barno,
-			  size_t size, size_t align);
+void *pcie_epf_alloc_space(struct pcie_epf_device_s *epf, int barno, size_t size, size_t align);
 
 /**
  * @brief Free the allocated PCI EPF register space
