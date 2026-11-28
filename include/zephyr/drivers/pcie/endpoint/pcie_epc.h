@@ -58,7 +58,9 @@ struct pcie_epc_features_s {
 	unsigned int msix_capable : 1;
 	/** Indicate if pcie_epc_add_capability() is supported */
 	unsigned int capability_writable : 1;
-	/** Supports ordered BAR requests */
+	/** Supports ordered BAR requests. A controller with legacy interrupts
+	 *  also controls their level with pcie_epc_set_legacy_irq().
+	 */
 	unsigned int bar_access : 1;
 	/** Indicate if the EPC device notifies the EPF driver of a host access
 	 *  to a software-serviced BAR. Without it the EPF driver polls
@@ -163,6 +165,8 @@ __subsystem struct pcie_epc_driver_api {
 	/** Complete the outstanding access */
 	int (*bar_access_complete)(const struct device *dev, uint8_t funcno,
 				  const struct pcie_epc_bar_access *access, int status);
+	/** Set the level of the legacy interrupt */
+	int (*set_legacy_irq)(const struct device *dev, uint8_t funcno, bool asserted);
 
 	/** Ops to transfer data between mapped Host memory and device memory
 	 *  with "System DMA"
@@ -220,6 +224,18 @@ int pcie_epc_bar_access_get(const struct device *dev, uint8_t funcno,
  */
 int pcie_epc_bar_access_complete(const struct device *dev, uint8_t funcno,
 			       const struct pcie_epc_bar_access *access, int status);
+
+/**
+ * @brief Assert or deassert the function's legacy interrupt
+ *
+ * @param dev EPC device
+ * @param funcno Function number
+ * @param asserted Interrupt level
+ * @retval 0 Success
+ * @retval -EINVAL Invalid function
+ * @retval -ENOTSUP Operation is unsupported
+ */
+int pcie_epc_set_legacy_irq(const struct device *dev, uint8_t funcno, bool asserted);
 
 /**
  * @brief Address window of the endpoint controller
