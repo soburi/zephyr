@@ -1,5 +1,3 @@
 add_subdirectory_ifdef(CONFIG_PCIE host)
-if(CONFIG_PCIE_ENDPOINT OR CONFIG_PCIE_EPC)
-  add_subdirectory(endpoint)
-endif()
+add_subdirectory_ifdef(CONFIG_PCIE_ENDPOINT endpoint)
 add_subdirectory_ifdef(CONFIG_PCIE_CONTROLLER controller)

@@ -47,9 +47,9 @@ For the DDR AE350 build with SPI flash, JTAG and UART2, the devicetree node is::
        };
    };
 
-Enable ``CONFIG_PCIE_EPC``. Verify the addresses against ``csr.csv`` for each
-bitstream, since other peripherals can change CSR allocation. The second
-``reg`` entry is the ``pcie_outbound`` memory region.
+Enable ``CONFIG_PCIE_ENDPOINT`` and ``CONFIG_PCIE_EPC``. Verify the addresses
+against ``csr.csv`` for each bitstream, since other peripherals can change CSR
+allocation. The second ``reg`` entry is the ``pcie_outbound`` memory region.
 
 The CSR block starts with the control, BAR0 CPU base, BAR0 size and link
 status words. Control bit 0 releases the PHY and endpoint reset; bit 1 enables
