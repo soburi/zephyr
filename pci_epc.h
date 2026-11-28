@@ -20,8 +20,8 @@
  *
  ****************************************************************************/
 
-#ifndef __INCLUDE_NUTTX_PCI_PCI_EPC_H
-#define __INCLUDE_NUTTX_PCI_PCI_EPC_H
+#ifndef __INCLUDE_NUTTX_PCI_PCIE_EPC_H
+#define __INCLUDE_NUTTX_PCI_PCIE_EPC_H
 
 /****************************************************************************
  * Included Files
@@ -37,14 +37,14 @@
  * Public Types
  ****************************************************************************/
 
-enum pci_epc_irq_type_e {
-	PCI_EPC_IRQ_UNKNOWN,
-	PCI_EPC_IRQ_LEGACY,
-	PCI_EPC_IRQ_MSI,
-	PCI_EPC_IRQ_MSIX,
+enum pcie_epc_irq_type {
+	PCIE_EPC_IRQ_UNKNOWN,
+	PCIE_EPC_IRQ_LEGACY,
+	PCIE_EPC_IRQ_MSI,
+	PCIE_EPC_IRQ_MSIX,
 };
 
-/* struct pci_epc_features_s - Features supported by a EPC device per
+/* struct pcie_epc_features_s - Features supported by a EPC device per
  * function
  *
  * linkup_notifier: Indicate if the EPC device can notify EPF driver on link
@@ -59,8 +59,7 @@ enum pci_epc_irq_type_e {
  * bar_fixed_size: Array specifying the size supported by each BAR
  * align: Alignment size required for BAR buffer allocation
  */
-
-struct pci_epc_features_s {
+struct pcie_epc_features_s {
 	unsigned int linkup_notifier: 1;
 	unsigned int core_init_notifier: 1;
 	unsigned int msi_capable: 1;
@@ -71,7 +70,7 @@ struct pci_epc_features_s {
 	size_t align;
 };
 
-/* struct pci_epc_ops_s - Set of function pointers for performing EPC
+/* struct pcie_epc_ops_s - Set of function pointers for performing EPC
  * operations
  *
  * write_header: Ops to populate configuration space header
@@ -96,34 +95,31 @@ struct pci_epc_features_s {
  * dma_xfer: Ops to transfer data between mapped Host memory and device
  *   memory with "System DMA"
  */
-
-struct pci_epc_ops_s {
-	int (*write_header)(struct pci_epc_ctrl_s *epc, uint8_t funcno,
-			    struct pci_epf_header_s *hdr);
-	int (*set_bar)(struct pci_epc_ctrl_s *epc, uint8_t funcno, struct pci_epf_bar_s *bar);
-	void (*clear_bar)(struct pci_epc_ctrl_s *epc, uint8_t funcno, struct pci_epf_bar_s *bar);
-	int (*map_addr)(struct pci_epc_ctrl_s *epc, uint8_t funcno, uintptr_t addr,
-			uint64_t pci_addr, size_t size);
-	void (*unmap_addr)(struct pci_epc_ctrl_s *epc, uint8_t funcno, uintptr_t addr);
-	int (*set_msi)(struct pci_epc_ctrl_s *epc, uint8_t funcno, uint8_t interrupts);
-	int (*get_msi)(struct pci_epc_ctrl_s *epc, uint8_t funcno);
-	int (*set_msix)(struct pci_epc_ctrl_s *epc, uint8_t funcno, uint16_t interrupts, int barno,
+struct pcie_epc_ops_s {
+	int (*write_header)(const struct device *dev, uint8_t funcno, struct pcie_epf_header_s *hdr);
+	int (*set_bar)(const struct device *dev, uint8_t funcno, struct pcie_epf_bar_s *bar);
+	void (*clear_bar)(const struct device *dev, uint8_t funcno, struct pcie_epf_bar_s *bar);
+	int (*map_addr)(const struct device *dev, uint8_t funcno, uintptr_t addr, uint64_t pci_addr,
+			size_t size);
+	void (*unmap_addr)(const struct device *dev, uint8_t funcno, uintptr_t addr);
+	int (*set_msi)(const struct device *dev, uint8_t funcno, uint8_t interrupts);
+	int (*get_msi)(const struct device *dev, uint8_t funcno);
+	int (*set_msix)(const struct device *dev, uint8_t funcno, uint16_t interrupts, int barno,
 			uint32_t offset);
-	int (*get_msix)(struct pci_epc_ctrl_s *epc, uint8_t funcno);
-	int (*raise_irq)(struct pci_epc_ctrl_s *epc, uint8_t funcno, enum pci_epc_irq_type_e type,
+	int (*get_msix)(const struct device *dev, uint8_t funcno);
+	int (*raise_irq)(const struct device *dev, uint8_t funcno, enum pcie_epc_irq_type type,
 			 uint16_t interrupt_num);
-	int (*map_msi_irq)(struct pci_epc_ctrl_s *epc, uint8_t funcno, uintptr_t phys_addr,
+	int (*map_msi_irq)(const struct device *dev, uint8_t funcno, uintptr_t phys_addr,
 			   uint8_t interrupt_num, uint32_t entry_size, uint32_t *msi_data,
 			   uint32_t *msi_addr_offset);
-	int (*start)(struct pci_epc_ctrl_s *epc);
-	void (*stop)(struct pci_epc_ctrl_s *epc);
-	const struct pci_epc_features_s *(*get_features)(struct pci_epc_ctrl_s *epc,
-							 uint8_t funcno);
-	int (*dma_xfer)(struct pci_epc_ctrl_s *epc, uintptr_t mapped_addr, uintptr_t local_addr,
+	int (*start)(const struct device *dev);
+	void (*stop)(const struct device *dev);
+	const struct pcie_epc_features_s *(*get_features)(const struct device *dev, uint8_t funcno);
+	int (*dma_xfer)(const struct device *dev, uintptr_t mapped_addr, uintptr_t local_addr,
 			uint32_t size, bool fromdev);
 };
 
-/* struct pci_epc_mem_window_s - Address window of the endpoint controller
+/* struct pcie_epc_mem_window_s - Address window of the endpoint controller
  *
  * virt_base: Virtual base address of the PCI address window
  * phys_base: Physical base address of the PCI address window
@@ -131,14 +127,14 @@ struct pci_epc_ops_s {
  * page_size: Size of each page
  */
 
-struct pci_epc_mem_window_s {
+struct pcie_epc_mem_window_s {
 	void *virt_base;
 	uintptr_t phys_base;
 	size_t size;
 	size_t page_size;
 };
 
-/* struct pci_epc_mem_s - Address space of the endpoint controller
+/* struct pcie_epc_mem_s - Address space of the endpoint controller
  *
  * virt_base: Virtual base address of the PCI address window
  * phys_base: Physical base address of the PCI address window
@@ -148,8 +144,7 @@ struct pci_epc_mem_window_s {
  * pages: Number of bits representing the address region
  * lock: Mutex to protect bitmap
  */
-
-struct pci_epc_mem_s {
+struct pcie_epc_mem_s {
 	void *virt_base;
 	uintptr_t phys_base;
 	size_t size;
@@ -163,7 +158,7 @@ struct pci_epc_mem_s {
 	mutex_t lock;
 };
 
-/* struct pci_epc_ctrl_s - Represents the PCI EPC device
+/* struct pcie_epc_ctrl_s - Represents the PCI EPC device
  *
  * epf: List of endpoint functions present in this EPC device
  * ops: Function pointers for performing endpoint operations
@@ -178,10 +173,10 @@ struct pci_epc_mem_s {
  * name: The current epc structure name that used to bind the epf
  */
 
-struct pci_epc_ctrl_s {
+struct pcie_epc_ctrl_s {
 	dq_queue_t epf;
-	const struct pci_epc_ops_s *ops;
-	struct pci_epc_mem_s *mem;
+	const struct pcie_epc_ops_s *ops;
+	struct pcie_epc_mem_s *mem;
 	unsigned int num_windows;
 	uint8_t max_functions;
 	dq_entry_t node;
@@ -205,7 +200,7 @@ struct pci_epc_ctrl_s {
  * Description:
  *   This function is used to get the PCI endpoint controller.
  *
- *   Invoke to get struct pci_epc_ctrl_s * corresponding to the device name
+ *   Invoke to get struct pcie_epc_ctrl_s * corresponding to the device name
  * of the endpoint controller.
  *
  * Input Parameters:
@@ -216,12 +211,9 @@ struct pci_epc_ctrl_s {
  *
  ****************************************************************************/
 
-struct pci_epc_ctrl_s *pci_get_epc(const char *epc_name);
+struct pcie_epc_ctrl_s *pci_get_epc(const char *epc_name);
 
-/****************************************************************************
- * Name: pci_epc_get_next_free_bar
- *
- * Description:
+/**
  *   Helper to get unreserved BAR starting from bar.
  *
  *   Invoke to get the next unreserved BAR starting from barno that can be
@@ -229,46 +221,36 @@ struct pci_epc_ctrl_s *pci_get_epc(const char *epc_name);
  * '0'.
  *
  * Input Parameters:
- *   epc_features - pci_epc_features_s structure that holds the reserved bar
+ *   epc_features - pcie_epc_features_s structure that holds the reserved bar
  * bitmap
  *   barno        - The starting BAR number from where unreserved BAR should
  * be searched
  *
  * Returned Value:
  *    Return the member of if success, negative if failed
- *
- ****************************************************************************/
+ */
+int pcie_epc_get_next_free_bar(const struct pcie_epc_features_s *epc_features, int barno);
 
-int pci_epc_get_next_free_bar(const struct pci_epc_features_s *epc_features, int barno);
-
-/****************************************************************************
- * Name: pci_epc_get_first_free_bar
- *
- * Description:
+/**
  *   Helper to get first unreserved BAR.
  *
  *   Invoke to get the first unreserved BAR that can be used by the endpoint
  * function. For any incorrect value in bar_reserved return '0'.
  *
  * Input Parameters:
- *   epc_features - pci_epc_features_s structure that holds the reserved bar
+ *   epc_features - pcie_epc_features_s structure that holds the reserved bar
  * bitmap
  *
  * Returned Value:
  *    Return the member if success, negative if failed
- *
- ****************************************************************************/
+ */
+#define pcie_epc_get_first_free_bar(f) pcie_epc_get_next_free_bar(f, 0)
 
-#define pci_epc_get_first_free_bar(f) pci_epc_get_next_free_bar(f, 0)
-
-/****************************************************************************
- * Name: pci_epc_get_features
- *
- * Description:
+/**
  *   This function is used to get the features supported by EPC.
  *
  *   Invoke to get the features provided by the EPC which may be
- * specific to an endpoint function. Returns pci_epc_features_s on success
+ * specific to an endpoint function. Returns pcie_epc_features_s on success
  * and NULL for any failures.
  *
  * Input Parameters:
@@ -278,15 +260,10 @@ int pci_epc_get_next_free_bar(const struct pci_epc_features_s *epc_features, int
  *
  * Returned Value:
  *    Epc features if success, NULL if failed
- *
- ****************************************************************************/
+ */
+const struct pcie_epc_features_s *pcie_epc_get_features(const struct device *dev, uint8_t funcno);
 
-const struct pci_epc_features_s *pci_epc_get_features(struct pci_epc_ctrl_s *epc, uint8_t funcno);
-
-/****************************************************************************
- * Name: pci_epc_stop
- *
- * Description:
+/**
  *   This function is used to stop the PCI link.
  *
  *   Invoke to stop the PCI link.
@@ -296,15 +273,10 @@ const struct pci_epc_features_s *pci_epc_get_features(struct pci_epc_ctrl_s *epc
  *
  * Returned Value:
  *    None
- *
- ****************************************************************************/
+ */
+void pcie_epc_stop(const struct device *dev);
 
-void pci_epc_stop(struct pci_epc_ctrl_s *epc);
-
-/****************************************************************************
- * Name: pci_epc_start
- *
- * Description:
+/**
  *   This function is used to start the PCI link.
  *
  *   Invoke to start the PCI link.
@@ -314,15 +286,10 @@ void pci_epc_stop(struct pci_epc_ctrl_s *epc);
  *
  * Returned Value:
  *    Return 0 if success, negative if failed
- *
- ****************************************************************************/
+ */
+int pcie_epc_start(const struct device *dev);
 
-int pci_epc_start(struct pci_epc_ctrl_s *epc);
-
-/****************************************************************************
- * Name: pci_epc_raise_irq
- *
- * Description:
+/**
  *   This function is used to interrupt the host system.
  *
  *   Invoke to raise an legacy, MSI or MSI-X interrupt.
@@ -335,14 +302,12 @@ int pci_epc_start(struct pci_epc_ctrl_s *epc);
  *
  * Returned Value:
  *    Return 0 if success, negative if failed
- *
- ****************************************************************************/
+ */
+int pcie_epc_raise_irq(const struct device *dev, uint8_t funcno, enum pcie_epc_irq_type type,
+		       uint16_t interrupt_num);
 
-int pci_epc_raise_irq(struct pci_epc_ctrl_s *epc, uint8_t funcno, enum pci_epc_irq_type_e type,
-		      uint16_t interrupt_num);
-
-/****************************************************************************
- * Name: pci_epc_map_msi_irq
+/**
+ * Name: pcie_epc_map_msi_irq
  *
  * Description:
  *   Map physical address to MSI address and return MSI data.
@@ -368,17 +333,12 @@ int pci_epc_raise_irq(struct pci_epc_ctrl_s *epc, uint8_t funcno, enum pci_epc_i
  *
  * Returned Value:
  *    Return 0 if success, negative if failed
- *
- ****************************************************************************/
+ */
+int pcie_epc_map_msi_irq(const struct device *dev, uint8_t funcno, uintptr_t phys_addr,
+			 uint8_t interrupt_num, uint32_t entry_size, uint32_t *msi_data,
+			 uint32_t *msi_addr_offset);
 
-int pci_epc_map_msi_irq(struct pci_epc_ctrl_s *epc, uint8_t funcno, uintptr_t phys_addr,
-			uint8_t interrupt_num, uint32_t entry_size, uint32_t *msi_data,
-			uint32_t *msi_addr_offset);
-
-/****************************************************************************
- * Name: pci_epc_get_msi
- *
- * Description:
+/**
  *   Get the number of MSI interrupt numbers allocated.
  *
  *   Invoke to get the number of MSI interrupts allocated by the RC.
@@ -389,15 +349,10 @@ int pci_epc_map_msi_irq(struct pci_epc_ctrl_s *epc, uint8_t funcno, uintptr_t ph
  *
  * Returned Value:
  *    Return interrupt number if success, negative if failed
- *
- ****************************************************************************/
+ */
+int pcie_epc_get_msi(const struct device *dev, uint8_t funcno);
 
-int pci_epc_get_msi(struct pci_epc_ctrl_s *epc, uint8_t funcno);
-
-/****************************************************************************
- * Name: pci_epc_set_msi
- *
- * Description:
+/**
  *   Set the number of MSI interrupt numbers required.
  *
  *   Invoke to set the required number of MSI interrupts.
@@ -409,15 +364,10 @@ int pci_epc_get_msi(struct pci_epc_ctrl_s *epc, uint8_t funcno);
  *
  * Returned Value:
  *    Return 0 if success, negative if failed
- *
- ****************************************************************************/
+ */
+int pcie_epc_set_msi(const struct device *dev, uint8_t funcno, uint8_t interrupts);
 
-int pci_epc_set_msi(struct pci_epc_ctrl_s *epc, uint8_t funcno, uint8_t interrupts);
-
-/****************************************************************************
- * Name: pci_epc_get_msix
- *
- * Description:
+/**
  *   Get the number of MSI-X interrupt numbers allocated.
  *
  *   Invoke to get the number of MSI-X interrupts allocated by the RC.
@@ -428,15 +378,10 @@ int pci_epc_set_msi(struct pci_epc_ctrl_s *epc, uint8_t funcno, uint8_t interrup
  *
  * Returned Value:
  *    Return 0 if success, negative if failed
- *
- ****************************************************************************/
+ */
+int pcie_epc_get_msix(const struct device *dev, uint8_t funcno);
 
-int pci_epc_get_msix(struct pci_epc_ctrl_s *epc, uint8_t funcno);
-
-/****************************************************************************
- * Name: pci_epc_set_msix
- *
- * Description:
+/**
  *   Set the number of MSI-X interrupt numbers required.
  *
  *   Invoke to set the required number of MSI-X interrupts.
@@ -450,16 +395,11 @@ int pci_epc_get_msix(struct pci_epc_ctrl_s *epc, uint8_t funcno);
  *
  * Returned Value:
  *    Return interrupt + 1 number if success, negative if failed
- *
- ****************************************************************************/
+ */
+int pcie_epc_set_msix(const struct device *dev, uint8_t funcno, uint16_t interrupts, int barno,
+		      uint32_t offset);
 
-int pci_epc_set_msix(struct pci_epc_ctrl_s *epc, uint8_t funcno, uint16_t interrupts, int barno,
-		     uint32_t offset);
-
-/****************************************************************************
- * Name: pci_epc_unmap_addr
- *
- * Description:
+/**
  *   Unmap CPU address from PCI address.
  *
  *   Invoke to unmap the CPU address from PCI address.
@@ -468,18 +408,10 @@ int pci_epc_set_msix(struct pci_epc_ctrl_s *epc, uint8_t funcno, uint16_t interr
  *   epc       - The EPC device on which address is allocated
  *   funcno    - The physical endpoint function number in the EPC device
  *   phys_addr - Physical address of the local systeme
- *
- * Returned Value:
- *    None
- *
- ****************************************************************************/
+ */
+void pcie_epc_unmap_addr(const struct device *dev, uint8_t funcno, uintptr_t phys_addr);
 
-void pci_epc_unmap_addr(struct pci_epc_ctrl_s *epc, uint8_t funcno, uintptr_t phys_addr);
-
-/****************************************************************************
- * Name: pci_epc_map_addr
- *
- * Description:
+/**
  *   Map CPU address to PCI address.
  *
  *   Invoke to map CPU address with PCI address.
@@ -493,64 +425,43 @@ void pci_epc_unmap_addr(struct pci_epc_ctrl_s *epc, uint8_t funcno, uintptr_t ph
  *
  * Returned Value:
  *    Return 0 if success, negative if failed
- *
- ****************************************************************************/
+ */
+int pcie_epc_map_addr(const struct device *dev, uint8_t funcno, uintptr_t phys_addr,
+		      uint64_t pci_addr, size_t size);
 
-int pci_epc_map_addr(struct pci_epc_ctrl_s *epc, uint8_t funcno, uintptr_t phys_addr,
-		     uint64_t pci_addr, size_t size);
-
-/****************************************************************************
- * Name: pci_epc_clear_bar
- *
- * Description:
+/**
  *   Reset the BAR.
  *
  *   Invoke to reset the BAR of the endpoint device.
  *
- * Input Parameters:
  *   epc     - The EPC device for which the BAR has to be cleared
  *   funcno  - The physical endpoint function number in the EPC device
  *   bar     - The struct bar that contains the BAR information
- *
- * Returned Value:
- *    None
- *
- ****************************************************************************/
+ */
+void pcie_epc_clear_bar(const struct device *dev, uint8_t funcno, struct pcie_epf_bar_s *bar);
 
-void pci_epc_clear_bar(struct pci_epc_ctrl_s *epc, uint8_t funcno, struct pci_epf_bar_s *bar);
-
-/****************************************************************************
- * Name: pci_epc_set_bar
- *
- * Description:
+/**
  *   Configure BAR in order for host to assign PCI addr space.
  *
  *   Invoke to configure the BAR of the endpoint device.
  *
- * Input Parameters:
  *   epc    - The EPC device on which BAR has to be configured
  *   funcno - The physical endpoint function number in the EPC device
- *   bar    - The struct pci_epf_bar_s that contains the BAR information
+ *   bar    - The struct pcie_epfbar_s that contains the BAR information
  *
  * Returned Value:
  *    Return 0 if success, negative if failed
- *
- ****************************************************************************/
+ */
+int pcie_epc_set_bar(const struct device *dev, uint8_t funcno, struct pcie_epf_bar_s *bar);
 
-int pci_epc_set_bar(struct pci_epc_ctrl_s *epc, uint8_t funcno, struct pci_epf_bar_s *bar);
-
-/****************************************************************************
- * Name: pci_epc_write_header
- *
- * Description:
+/**
  *   Write standard configuration header.
  *
- *   Invoke to write the configuration header to the endpoint controller.
+ * Invoke to write the configuration header to the endpoint controller.
  * Every endpoint controller will have a dedicated location to which the
  * standard configuration header would be written. The callback function
  * should write the header fields to this dedicated location.
  *
- * Input Parameters:
  *   epc     - The EPC device to which the configuration header should be
  * written
  *   funcno  - The physical endpoint function number in the EPC device
@@ -558,14 +469,12 @@ int pci_epc_set_bar(struct pci_epc_ctrl_s *epc, uint8_t funcno, struct pci_epf_b
  *
  * Returned Value:
  *    Return 0 if success, negative if failed
- *
- ****************************************************************************/
+ */
+int pcie_epc_write_header(const struct device *dev, uint8_t funcno,
+			  struct pcie_epf_header_s *header);
 
-int pci_epc_write_header(struct pci_epc_ctrl_s *epc, uint8_t funcno,
-			 struct pci_epf_header_s *header);
-
-/****************************************************************************
- * Name: pci_epc_add_epf
+/**
+ * Name: pcie_epc_add_epf
  *
  * Description:
  *   This function is used to bind PCI endpoint function to an endpoint
@@ -573,7 +482,7 @@ int pci_epc_write_header(struct pci_epc_ctrl_s *epc, uint8_t funcno,
  *
  *   A PCI endpoint device can have one or more functions In the case of
  * PCIe,the specification allows up to 8 PCIe endpoint functions Invoke
- * pci_epc_add_epf() to add a PCI endpoint function to an endpoint
+ * pcie_epc_add_epf() to add a PCI endpoint function to an endpoint
  * controller.
  *
  * Input Parameters:
@@ -582,13 +491,11 @@ int pci_epc_write_header(struct pci_epc_ctrl_s *epc, uint8_t funcno,
  *
  * Returned Value:
  *   Return 0 if success, negative if failed
- *
- ****************************************************************************/
+ */
+int pcie_epc_add_epf(const struct device *dev, struct pcie_epf_device_s *epf);
 
-int pci_epc_add_epf(struct pci_epc_ctrl_s *epc, struct pci_epf_device_s *epf);
-
-/****************************************************************************
- * Name: pci_epc_remove_epf
+/**
+ * Name: pcie_epc_remove_epf
  *
  * Description:
  *   This function is used to remove PCI endpoint function from endpoint
@@ -602,93 +509,55 @@ int pci_epc_add_epf(struct pci_epc_ctrl_s *epc, struct pci_epf_device_s *epf);
  *
  * Returned Value:
  *   None
- *
- ****************************************************************************/
+ */
+void pcie_epc_remove_epf(const struct device *dev, struct pcie_epf_device_s *epf);
 
-void pci_epc_remove_epf(struct pci_epc_ctrl_s *epc, struct pci_epf_device_s *epf);
-
-/****************************************************************************
- * Name: pci_epc_linkup
- *
- * Description:
+/**
  *   Notify the EPF device that EPC device has established a connection with
  * the Root Complex.
  *
- *   Invoke to Notify the EPF device that the EPC device has established a
+ * Invoke to Notify the EPF device that the EPC device has established a
  * connection with the Root Complex.
  *
- * Input Parameters:
- *   epc - The EPC device which has established link with the host
- *
- * Returned Value:
- *   None
- *
- ****************************************************************************/
+ * @param epc - The EPC device which has established link with the host
+ */
+void pcie_epc_linkup(const struct device *dev);
 
-void pci_epc_linkup(struct pci_epc_ctrl_s *epc);
-
-/****************************************************************************
- * Name: pci_epc_linkdown
- *
- * Description:
- *   Notify the EPF device that EPC device has dropped the connection with
+/**
+ * Notify the EPF device that EPC device has dropped the connection with
  * the Root Complex.
  *
  *   Invoke to Notify the EPF device that the EPC device has dropped the
  * connection with the Root Complex.
  *
- * Input Parameters:
- *   epc - The EPC device which has dropped the link with the host
- *
- * Returned Value:
- *   None
- *
- ****************************************************************************/
+ * @param epc - The EPC device which has dropped the link with the host
+ */
+void pcie_epc_linkdown(const struct device *dev);
 
-void pci_epc_linkdown(struct pci_epc_ctrl_s *epc);
-
-/****************************************************************************
- * Name: pci_epc_init_notify
- *
- * Description:
+/**
  *   Notify the EPF device that EPC device's core initialization is
  * completed.
  *
  *   Invoke to Notify the EPF device that the EPC device's initialization
  * is completed.
  *
- * Input Parameters:
- *   epc - The EPC device whose core initialization is completed
- *
- * Returned Value:
- *   None
- *
- ****************************************************************************/
+ * @param epc - The EPC device whose core initialization is completed
+ */
+void pcie_epc_init_notify(const struct device *dev);
 
-void pci_epc_init_notify(struct pci_epc_ctrl_s *epc);
-
-/****************************************************************************
- * Name: pci_epc_bme_notify
- *
- * Description:
+/**
  *   Notify the EPF device that the EPC device has received the BME event
  * from the Root complex.
  *
  *   Invoke to Notify the EPF device that the EPC device has received the Bus
  * Master Enable (BME) event from the Root complex.
  *
- * Input Parameters:
- *   epc - The EPC device that received the BME event
- *
- * Returned Value:
- *   None
- *
- ****************************************************************************/
+ * @param epc - The EPC device that received the BME event
+ */
+void pcie_epc_bme_notify(const struct device *dev);
 
-void pci_epc_bme_notify(struct pci_epc_ctrl_s *epc);
-
-/****************************************************************************
- * Name: pci_epc_create
+/**
+ * Name: pcie_epc_create
  *
  * Description:
  *   This function is used to destroy the EPC device.
@@ -703,54 +572,35 @@ void pci_epc_bme_notify(struct pci_epc_ctrl_s *epc);
  *   ops         - Function pointers for performing EPC operations
  *
  * Returned Value:
- *   Return struct pci_epc_ctrl_s * if success, NULL if failed.
+ *   Return struct pcie_epc_ctrl_s * if success, NULL if failed.
  *
- ****************************************************************************/
+ */
+struct pcie_epc_ctrl_s *pcie_epc_create(const char *name, void *priv, void *dma_addr,
+					size_t dma_len, const struct pcie_epc_ops_s *ops);
 
-struct pci_epc_ctrl_s *pci_epc_create(const char *name, void *priv, void *dma_addr, size_t dma_len,
-				      const struct pci_epc_ops_s *ops);
-/****************************************************************************
- * Name: pci_epc_destroy
+/**
+ * Name: pcie_epc_mem_multi_init
  *
  * Description:
- *   This function is used to create a new endpoint controller (EPC) device.
+ *   This function is used to initialize the pcie_epc_mem_s structure.
  *
- *   Invoke to destroy the PCI EPC device.
- *
- * Input Parameters:
- *   epc - The EPC device that has to be destroyed
- *
- * Returned Value:
- *   None
- *
- ****************************************************************************/
-
-void pci_epc_destroy(struct pci_epc_ctrl_s *epc);
-
-/****************************************************************************
- * Name: pci_epc_mem_multi_init
- *
- * Description:
- *   This function is used to initialize the pci_epc_mem_s structure.
- *
- *   Invoke to initialize the pci_epc_mem_s structure used by the
+ *   Invoke to initialize the pcie_epc_mem_s structure used by the
  * endpoint functions to allocate mapped PCI address.
  *
  * Input Parameters:
- *   epc         - The EPC device that invoked pci_epc_mem_init
+ *   epc         - The EPC device that invoked pcie_epc_mem_init
  *   windows     - Pointer to windows supported by the device
  *   num_windows - Number of windows device supports
  *
  * Returned Value:
  *   0 if success, negative if failed
  *
- ****************************************************************************/
-
-int pci_epc_mem_multi_init(struct pci_epc_ctrl_s *epc, const struct pci_epc_mem_window_s *windows,
-			   unsigned int num_windows);
+ */
+int pcie_epc_mem_multi_init(const struct device *dev, const struct pcie_epc_mem_window_s *windows,
+			    unsigned int num_windows);
 
 /****************************************************************************
- * Name: pci_epc_mem_init
+ * Name: pcie_epc_mem_init
  *
  * Description:
  *   This function is used to initialize the PCI endpoint controller memory
@@ -766,127 +616,74 @@ int pci_epc_mem_multi_init(struct pci_epc_ctrl_s *epc, const struct pci_epc_mem_
  * Returned Value:
  *   0 if success, negative if failed
  *
- ****************************************************************************/
+ */
+int pcie_epc_mem_init(const struct device *dev, void *virt, uintptr_t phys,
+		     size_t size, size_t page_size);
 
-int pci_epc_mem_init(struct pci_epc_ctrl_s *epc, void *virt, uintptr_t phys, size_t size,
-		     size_t page_size);
+/**
+ *   This function is used to cleanup the pcie_epc_mem_s structure.
+ * Invoke to cleanup the pcie_epc_mem_s structure allocated in
+ * pcie_epc_mem_init().
+ *
+ * @param epc  - The EPC device that invoked pcie_epc_mem_exit
+ */
+void pcie_epc_mem_exit(const struct device *dev);
 
-/****************************************************************************
- * Name: pci_epc_mem_exit
- *
- * Description:
- *   This function is used to cleanup the pci_epc_mem_s structure.
- *
- * Invoke to cleanup the pci_epc_mem_s structure allocated in
- * pci_epc_mem_init().
- *
- * Input Parameters:
- *   epc  - The EPC device that invoked pci_epc_mem_exit
- *
- * Returned Value:
- *   None
- *
- ****************************************************************************/
-
-void pci_epc_mem_exit(struct pci_epc_ctrl_s *epc);
-
-/****************************************************************************
- * Name: pci_epc_mem_alloc_addr
- *
- * Description:
+/**
  *   Allocate memory address from EPC addr space
  *
  *   Invoke to allocate memory address from the EPC address space. This
  * is usually done to map the remote RC address into the local system.
  *
- * Input Parameters:
- *   epc   - The EPC device on which memory has to be allocated
- *   phys  - The Physical addr
- *   size  - The size of the address space that has to be allocated
+ * @param epc   - The EPC device on which memory has to be allocated
+ * @param phys  - The Physical addr
+ * @param size  - The size of the address space that has to be allocated
  *
- * Returned Value:
- *   The memory address alloced if success, NULL if failed
- *
- ****************************************************************************/
+ * @return The memory address alloced if success, NULL if failed
+ */
+void *pcie_epc_mem_alloc_addr(const struct device *dev, uintptr_t *phys, size_t size);
 
-void *pci_epc_mem_alloc_addr(struct pci_epc_ctrl_s *epc, uintptr_t *phys, size_t size);
-
-/****************************************************************************
- * Name: pci_epc_mem_free_addr
- *
- * Description:
+/**
  *   Free the allocated memory address.
  *
- *   Invoke to free the memory allocated using pci_epc_mem_alloc_addr.
+ *   Invoke to free the memory allocated using pcie_epc_mem_alloc_addr.
  *
- * Input Parameters:
- *   epc       - The EPC device on which memory was allocated
- *   phys_addr - The allocated physical address
- *   size      - The size of the allocated address space
- *
- * Returned Value:
- *   None
- *
- ****************************************************************************/
+ * @param epc       - The EPC device on which memory was allocated
+ * @param phys_addr - The allocated physical address
+ * @param size      - The size of the allocated address space
+ */
+void pcie_epc_mem_free_addr(const struct device *dev, uintptr_t phys_addr, size_t size);
 
-void pci_epc_mem_free_addr(struct pci_epc_ctrl_s *epc, uintptr_t phys_addr, size_t size);
-
-/****************************************************************************
- * Name: pci_epc_dma_alloc
- *
- * Description:
+/**
  *   This function is used to create a new endpoint controller (EPC) device.
- *
  *   Invoke to destroy the PCI EPC device.
  *
- * Input Parameters:
- *   epc  - The EPC device that has to be destroyed
- *   size - The dma memory size
+ * @param epc  - The EPC device that has to be destroyed
+ * @param size - The dma memory size
  *
- * Returned Value:
- *   The point of dma memory if success, NULL if failed
- *
- ****************************************************************************/
+ * @return  The point of dma memory if success, NULL if failed
+ */
+void *pcie_epc_dma_alloc(const struct device *dev, size_t size);
 
-void *pci_epc_dma_alloc(struct pci_epc_ctrl_s *epc, size_t size);
-
-/****************************************************************************
- * Name: pci_epc_dma_memalign
- *
- * Description:
+/**
  *   This function is used to create a new endpoint controller (EPC) device.
- *
  *   Invoke to destroy the PCI EPC device.
  *
- * Input Parameters:
- *   epc       - The EPC device that has to be destroyed
- *   alignment - Alignment size
- *   size      - The dma memory size
+ * @param epc       - The EPC device that has to be destroyed
+ * @param alignment - Alignment size
+ * @param size      - The dma memory size
  *
- * Returned Value:
- *   The point of dma memory if success, NULL if failed
- *
- ****************************************************************************/
+ * @return  The point of dma memory if success, NULL if failed
+ */
+void *pcie_epc_dma_memalign(const struct device *dev, size_t alignment, size_t size);
 
-void *pci_epc_dma_memalign(struct pci_epc_ctrl_s *epc, size_t alignment, size_t size);
-
-/****************************************************************************
- * Name: pci_epc_dma_free
- *
- * Description:
+/**
  *   This function is used to create a new endpoint controller (EPC) device.
- *
  *   Invoke to destroy the PCI EPC device.
  *
- * Input Parameters:
- *   epc       - The EPC device that has to be destroyed
- *   mem       - The dma memory need ed to be free
- *
- * Returned Value:
- *   None
- *
- ****************************************************************************/
+ * @param epc       - The EPC device that has to be destroyed
+ * @param mem       - The dma memory need ed to be free
+ */
+void pcie_epc_dma_free(const struct device *dev, void *mem);
 
-void pci_epc_dma_free(struct pci_epc_ctrl_s *epc, void *mem);
-
-#endif /* __INCLUDE_NUTTX_PCI_PCI_EPC_H */
+#endif /* __INCLUDE_NUTTX_PCI_PCIE_EPC_H */
