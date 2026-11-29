@@ -597,7 +597,7 @@ struct pcie_epc_ctrl_s *pcie_epc_create(const char *name, void *priv, void *dma_
 int pcie_epc_mem_multi_init(const struct device *dev, const struct pcie_epc_mem_window_s *windows,
 			    unsigned int num_windows);
 
-/****************************************************************************
+/**
  * Name: pcie_epc_mem_init
  *
  * Description:
