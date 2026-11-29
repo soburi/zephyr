@@ -69,21 +69,6 @@ int pcie_epc_mem_multi_init(const struct device *dev,
 	return 0;
 }
 
-int pcie_epc_mem_init(const struct device *dev, struct pcie_epc_mem_s *mem,
-		      void *virt, uintptr_t phys, size_t size,
-		      size_t page_size)
-{
-	if (mem == NULL) {
-		return -EINVAL;
-	}
-
-	mem->virt_base = virt;
-	mem->phys_base = phys;
-	mem->size = size;
-	mem->page_size = page_size;
-	return pcie_epc_mem_multi_init(dev, mem, 1);
-}
-
 void pcie_epc_mem_exit(const struct device *dev)
 {
 	struct pcie_epc_ctrl_s *epc = dev->data;

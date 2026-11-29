@@ -262,9 +262,14 @@ static int litepcie_init(const struct device *dev)
 		    EPC_OB_SLOTS(info) * data->ob_slot_size != cfg->ob_size) {
 			return -EINVAL;
 		}
-		data->mem.bitmap = data->ob_bitmap;
-		ret = pcie_epc_mem_init(dev, &data->mem, (void *)cfg->ob_base, cfg->ob_base,
-					cfg->ob_size, data->ob_slot_size);
+		data->mem = (struct pcie_epc_mem_s){
+			.virt_base = (void *)cfg->ob_base,
+			.phys_base = cfg->ob_base,
+			.size = cfg->ob_size,
+			.page_size = data->ob_slot_size,
+			.bitmap = data->ob_bitmap,
+		};
+		ret = pcie_epc_mem_multi_init(dev, &data->mem, 1);
 		if (ret != 0) {
 			return ret;
 		}

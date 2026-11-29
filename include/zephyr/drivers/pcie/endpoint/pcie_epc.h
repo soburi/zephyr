@@ -119,20 +119,6 @@ __subsystem struct pcie_epc_driver_api {
 };
 
 /**
- * @brief Address window of the endpoint controller
- */
-struct pcie_epc_mem_window_s {
-	/** Virtual base address of the PCI address window */
-	void *virt_base;
-	/** Physical base address of the PCI address window */
-	uintptr_t phys_base;
-	/** The size of the PCI address window */
-	size_t size;
-	/** Size of each page */
-	size_t page_size;
-};
-
-/**
  * @brief Address space of the endpoint controller
  */
 struct pcie_epc_mem_s {
@@ -592,8 +578,9 @@ int pcie_epc_init(const struct device *dev, struct k_heap *dmaheap);
  * @brief Initialize the address spaces of the endpoint controller
  *
  * Invoke to initialize the address spaces used by the endpoint functions to
- * allocate mapped PCI addresses. The @p mem entries are provided by the EPC
- * driver with the window description and the backing bitmap filled in.
+ * allocate mapped PCI addresses. The EPC driver fills in the window and the
+ * backing bitmap of each @p mem entry, and keeps the entries for as long as
+ * the address spaces are used: the framework keeps a pointer to them.
  *
  * @param dev         The EPC device
  * @param mem         Array of address spaces, statically allocated by the
@@ -605,23 +592,6 @@ int pcie_epc_init(const struct device *dev, struct k_heap *dmaheap);
  */
 int pcie_epc_mem_multi_init(const struct device *dev, struct pcie_epc_mem_s *mem,
 			    unsigned int num_windows);
-
-/**
- * @brief Initialize a single address space of the endpoint controller
- *
- * @param dev       The EPC device
- * @param mem       Address space state, statically allocated by the EPC
- *                  driver with the backing bitmap filled in
- * @param virt      The virtual base address of the PCI address window
- * @param phys      The physical base address of the PCI address window
- * @param size      The PCI address window size
- * @param page_size Size of each window page
- *
- * @retval 0 Success
- * @retval -EINVAL Invalid window geometry or insufficient bitmap capacity
- */
-int pcie_epc_mem_init(const struct device *dev, struct pcie_epc_mem_s *mem, void *virt,
-		      uintptr_t phys, size_t size, size_t page_size);
 
 /**
  * @brief Cleanup the address spaces of the endpoint controller

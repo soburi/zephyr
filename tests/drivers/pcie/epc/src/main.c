@@ -190,11 +190,17 @@ ZTEST(pcie_epc, test_window_bitmap_bounds)
 {
 	SYS_BITARRAY_DEFINE_STATIC(bitmap, 32);
 	uint8_t backing[48];
-	struct pcie_epc_mem_s mem = {.bitmap = &bitmap};
+	struct pcie_epc_mem_s mem = {
+		.virt_base = backing,
+		.phys_base = 0x1000U,
+		.size = sizeof(backing),
+		.page_size = 16U,
+		.bitmap = &bitmap,
+	};
 	const struct device *dev = DEVICE_GET(test_epc);
 	uintptr_t phys;
 
-	zassert_ok(pcie_epc_mem_init(dev, &mem, backing, 0x1000U, sizeof(backing), 16U));
+	zassert_ok(pcie_epc_mem_multi_init(dev, &mem, 1));
 	for (size_t i = 0U; i < 3U; i++) {
 		zassert_equal(pcie_epc_mem_alloc_addr(dev, &phys, 16U), backing + 16U * i);
 		zassert_equal(phys, 0x1000U + 16U * i);

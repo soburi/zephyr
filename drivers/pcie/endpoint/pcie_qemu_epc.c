@@ -615,9 +615,14 @@ static int qemu_epc_init(const struct device *dev)
 
 	device_map(&virt, phys, size, K_MEM_CACHE_NONE);
 
-	qep->mem.bitmap = &g_qemu_epc_ob_bitmap;
-	ret = pcie_epc_mem_init(dev, &qep->mem, (void *)virt, phys, size,
-			       QEMU_EPC_ALIGN_PAGE_SIZE);
+	qep->mem = (struct pcie_epc_mem_s){
+		.virt_base = (void *)virt,
+		.phys_base = phys,
+		.size = size,
+		.page_size = QEMU_EPC_ALIGN_PAGE_SIZE,
+		.bitmap = &g_qemu_epc_ob_bitmap,
+	};
+	ret = pcie_epc_mem_multi_init(dev, &qep->mem, 1);
 	if (ret != 0) {
 		LOG_ERR("epc mem init error");
 		return ret;
