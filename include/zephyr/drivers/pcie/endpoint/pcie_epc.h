@@ -45,9 +45,7 @@ enum pcie_epc_irq_type {
 struct pcie_epc_features_s {
 	/** Indicate if the EPC device can notify EPF driver on link up */
 	unsigned int linkup_notifier: 1;
-	/** Indicate cores that can notify about their availability for
-	 *  initialization
-	 */
+	/** Indicate cores that can notify about their availability for initialization */
 	unsigned int core_init_notifier: 1;
 	/** Indicate if the endpoint function has MSI capability */
 	unsigned int msi_capable: 1;
@@ -73,7 +71,8 @@ struct pcie_epc_features_s {
  */
 __subsystem struct pcie_epc_driver_api {
 	/** Ops to populate configuration space header */
-	int (*write_header)(const struct device *dev, uint8_t funcno, struct pcie_epf_header_s *hdr);
+	int (*write_header)(const struct device *dev, uint8_t funcno,
+			    struct pcie_epf_header_s *hdr);
 	/** Ops to configure the BAR */
 	int (*set_bar)(const struct device *dev, uint8_t funcno, struct pcie_epf_bar_s *bar);
 	/** Ops to reset the BAR */
@@ -266,8 +265,7 @@ int pcie_epc_start(const struct device *dev);
  * Invoke to raise a legacy, MSI or MSI-X interrupt.
  *
  * @param dev           The EPC device which has to interrupt the host
- * @param funcno        The physical endpoint function number in the EPC
- *                      device
+ * @param funcno        The physical endpoint function number in the EPC device
  * @param type          Specify the type of interrupt; legacy, MSI or MSI-X
  * @param interrupt_num The MSI or MSI-X interrupt number with range (1-N)
  *
@@ -663,4 +661,3 @@ void pcie_epc_dma_free(const struct device *dev, void *mem);
 #endif
 
 #endif /* ZEPHYR_INCLUDE_DRIVERS_PCIE_ENDPOINT_PCIE_EPC_H_ */
-
