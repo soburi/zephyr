@@ -37,17 +37,6 @@ void pcie_epf_free_space(struct pcie_epf_device_s *epf, int barno, void *addr)
 	bar[barno].flags = 0;
 }
 
-static size_t pcie_epf_roundup_pow_of_two(size_t size)
-{
-	size_t pow = 1;
-
-	while (pow < size) {
-		pow <<= 1;
-	}
-
-	return pow;
-}
-
 void *pcie_epf_alloc_space(struct pcie_epf_device_s *epf, int barno, size_t size, size_t align)
 {
 	struct pcie_epf_bar_s *bar;
@@ -65,7 +54,7 @@ void *pcie_epf_alloc_space(struct pcie_epf_device_s *epf, int barno, size_t size
 	if (align != 0U) {
 		size = ROUND_UP(size, align);
 	} else {
-		size = pcie_epf_roundup_pow_of_two(size);
+		size = (size_t)NHPOT(size);
 	}
 
 	bar = epf->bar;
