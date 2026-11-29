@@ -17,9 +17,8 @@ LOG_MODULE_DECLARE(pcie_epc, CONFIG_PCIE_EPC_LOG_LEVEL);
 static struct pcie_epc_mem_s *pcie_epc_mem_find(const struct device *dev, uintptr_t phys_addr)
 {
 	struct pcie_epc_ctrl_s *epc = dev->data;
-	unsigned int i;
 
-	for (i = 0; i < epc->num_windows; i++) {
+	for (unsigned int i = 0; i < epc->num_windows; i++) {
 		if (phys_addr >= epc->mem[i].phys_base &&
 		    phys_addr < epc->mem[i].phys_base + epc->mem[i].size) {
 			return &epc->mem[i];
@@ -29,18 +28,16 @@ static struct pcie_epc_mem_s *pcie_epc_mem_find(const struct device *dev, uintpt
 	return NULL;
 }
 
-int pcie_epc_mem_multi_init(const struct device *dev,
-			    struct pcie_epc_mem_s *mem,
+int pcie_epc_mem_multi_init(const struct device *dev, struct pcie_epc_mem_s *mem,
 			    unsigned int num_windows)
 {
 	struct pcie_epc_ctrl_s *epc;
-	unsigned int i;
 
 	if (dev == NULL || mem == NULL || num_windows == 0U) {
 		return -EINVAL;
 	}
 
-	for (i = 0; i < num_windows; i++) {
+	for (unsigned int i = 0; i < num_windows; i++) {
 		size_t pages;
 
 		if (mem[i].page_size == 0U || mem[i].bitmap == NULL) {
@@ -80,9 +77,8 @@ void pcie_epc_mem_exit(const struct device *dev)
 void *pcie_epc_mem_alloc_addr(const struct device *dev, uintptr_t *phys, size_t size)
 {
 	struct pcie_epc_ctrl_s *epc = dev->data;
-	unsigned int i;
 
-	for (i = 0; i < epc->num_windows; i++) {
+	for (unsigned int i = 0; i < epc->num_windows; i++) {
 		struct pcie_epc_mem_s *mem = &epc->mem[i];
 		size_t pages = DIV_ROUND_UP(size, mem->page_size);
 		size_t pageno;
