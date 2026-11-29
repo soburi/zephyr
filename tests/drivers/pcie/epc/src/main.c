@@ -182,6 +182,8 @@ ZTEST(pcie_epc, test_unsupported_operations)
 	zassert_equal(pcie_epc_set_msix(dev, 0U, 1U, 0, 0U), -ENOTSUP);
 	zassert_equal(pcie_epc_set_msix(dev, 0U, 0U, 0, 0U), -EINVAL);
 	zassert_equal(pcie_epc_get_msix(dev, 0U), -ENOTSUP);
+	zassert_equal(pcie_epc_dma_xfer(dev, 0x1000U, 0x2000U, 16U, true), -ENOTSUP);
+	zassert_equal(pcie_epc_dma_xfer(dev, 0x1000U, 0x2000U, 0U, true), -EINVAL);
 }
 
 ZTEST(pcie_epc, test_window_bitmap_bounds)

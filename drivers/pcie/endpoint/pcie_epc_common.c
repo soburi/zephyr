@@ -338,6 +338,21 @@ int pcie_epc_map_addr(const struct device *dev, uint8_t funcno,
 	return ret;
 }
 
+int pcie_epc_dma_xfer(const struct device *dev, uintptr_t mapped_addr,
+		      uintptr_t local_addr, uint32_t size, bool fromdev)
+{
+	if (dev == NULL || size == 0U) {
+		return -EINVAL;
+	}
+
+	if (pcie_epc_api(dev)->dma_xfer == NULL) {
+		return -ENOTSUP;
+	}
+
+	/* Not under the EPC lock: a transfer can be long, the driver serializes its DMA */
+	return pcie_epc_api(dev)->dma_xfer(dev, mapped_addr, local_addr, size, fromdev);
+}
+
 void pcie_epc_clear_bar(const struct device *dev, uint8_t funcno,
 			struct pcie_epf_bar_s *bar)
 {

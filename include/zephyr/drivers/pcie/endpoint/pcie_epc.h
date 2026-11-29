@@ -408,6 +408,30 @@ int pcie_epc_map_addr(const struct device *dev, uint8_t funcno, uintptr_t phys_a
 		      uint64_t pci_addr, size_t size);
 
 /**
+ * @brief Transfer data between mapped host memory and local memory with DMA
+ *
+ * Invoke to copy data with the "System DMA" of the EPC device, a DMA
+ * controller that does not understand PCI addresses and reaches the host
+ * memory through an outbound window mapped with pcie_epc_map_addr(). Call
+ * from thread context.
+ *
+ * @param dev         The EPC device whose DMA controller is used
+ * @param mapped_addr Physical address in the outbound window, mapped on the
+ *                    host memory
+ * @param local_addr  Physical address of the local memory
+ * @param size        Length of the transfer in bytes
+ * @param fromdev     True to copy from the local memory to the host memory,
+ *                    false to copy from the host memory to the local memory
+ *
+ * @retval 0 Success
+ * @retval -EINVAL Invalid argument
+ * @retval -ENOTSUP The EPC device has no DMA controller
+ * @retval -errno Other negative errno returned by the EPC driver
+ */
+int pcie_epc_dma_xfer(const struct device *dev, uintptr_t mapped_addr, uintptr_t local_addr,
+		      uint32_t size, bool fromdev);
+
+/**
  * @brief Reset the BAR
  *
  * Invoke to reset the BAR of the endpoint device.
