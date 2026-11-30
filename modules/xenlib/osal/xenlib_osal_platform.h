@@ -12,6 +12,7 @@
 #define XENLIB_OSAL_PLATFORM_H
 
 #include <zephyr/kernel.h>
+#include <zephyr/kernel/mm.h>
 #include <zephyr/irq.h>
 #include <zephyr/logging/log.h>
 #include <zephyr/kernel.h>
@@ -21,8 +22,16 @@
 #include <zephyr/sys/__assert.h>
 #include <zephyr/logging/log.h>
 #include <zephyr/sys/dlist.h>
+#include <zephyr/sys/ref.h>
 #include <zephyr/sys/slist.h>
 #include <zephyr/shell/shell.h>
+
+#define XENLIB_OSAL_MAYBE_UNUSED __maybe_unused
+
+#define XENLIB_OSAL_MEM_CACHE_NC K_MEM_CACHE_NONE
+#define XENLIB_OSAL_MEM_CACHE_WB K_MEM_CACHE_WB
+#define XENLIB_OSAL_MEM_PERM_RO  0U
+#define XENLIB_OSAL_MEM_PERM_RW  K_MEM_PERM_RW
 
 /**
  * Shell text color constants.
@@ -169,6 +178,7 @@ typedef k_timeout_t xenlib_osal_timeout_t;
 
 typedef atomic_t xenlib_osal_atomic_t;
 typedef atomic_val_t xenlib_osal_atomic_val_t;
+typedef struct sys_refcount xenlib_osal_refcount_t;
 
 typedef sys_dlist_t xenlib_osal_dlist_t;
 typedef sys_dnode_t xenlib_osal_dnode_t;

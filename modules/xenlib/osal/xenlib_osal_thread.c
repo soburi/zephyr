@@ -7,7 +7,7 @@
  * implementation
  */
 #include <zephyr/kernel.h>
-#include <xenlib_osal_platform.h>
+#include <xenlib_osal_thread.h>
 
 xenlib_osal_tid_t xenlib_osal_thread_create(xenlib_osal_thread_t *thread,
 					xenlib_osal_thread_stack_t *stack,
@@ -34,4 +34,14 @@ int xenlib_osal_thread_join(xenlib_osal_thread_t *thread,
 					xenlib_osal_timeout_t timeout)
 {
 	return k_thread_join(thread, timeout);
+}
+
+xenlib_osal_tid_t xenlib_osal_thread_current(void)
+{
+	return k_current_get();
+}
+
+void xenlib_osal_thread_yield(void)
+{
+	k_yield();
 }

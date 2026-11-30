@@ -11,6 +11,7 @@ zephyr_library_sources(xenlib_osal_atomic.c
                        xenlib_osal_list.c
                        xenlib_osal_memory.c
                        xenlib_osal_mutex.c
+                       xenlib_osal_refcount.c
                        xenlib_osal_semaphore.c
                        xenlib_osal_thread.c
                        xenlib_osal_timepoint.c)

@@ -25,6 +25,52 @@ config XEN_STORE_SRV
 	  Enable xenstore server library. It should be included
 	  if you are running Zephyr as Dom0.
 
+config XEN_STORE_CLIENT
+	bool "XenStore wired client"
+	depends on XEN_EVENTS
+	depends on !XEN_STORE_SRV
+	select XEN_STORE_COMMON
+	help
+	  Access an external XenStore server over the shared ring and event channel
+	  supplied by Xen.
+
+if XEN_STORE_CLIENT
+
+config XEN_STORE_CLIENT_WORKQ_STACK_SIZE
+	int "XenStore response thread stack size"
+	default 2048
+	help
+	  Stack size in bytes for the XenStore response thread.
+
+config XEN_STORE_CLIENT_WATCH_STACK_SIZE
+	int "XenStore watch thread stack size"
+	default 2048
+	help
+	  Stack size in bytes for the thread that runs XenStore watch callbacks.
+
+config XEN_STORE_CLIENT_WORKQ_PRIORITY
+	int "XenStore thread priority"
+	range 0 NUM_PREEMPT_PRIORITIES
+	default 0
+	help
+	  Priority of the XenStore response and watch threads.
+
+config XEN_STORE_CLIENT_MAX_OUTSTANDING_REQUESTS
+	int "Maximum outstanding XenStore requests"
+	range 1 256
+	default 16
+	help
+	  Maximum number of XenStore requests that can be outstanding at once.
+
+config XEN_STORE_CLIENT_MAX_PENDING_WATCH_EVENTS
+	int "Maximum queued XenStore watch events"
+	range 1 256
+	default 16
+	help
+	  Maximum number of XenStore watch events waiting for callback delivery.
+
+endif # XEN_STORE_CLIENT
+
 config XEN_STORE_SRV_SHELL_CMDS
 	depends on XEN_SHELL
 	depends on XEN_STORE_SRV
