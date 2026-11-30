@@ -67,10 +67,13 @@ void *pcie_epf_alloc_space(struct pcie_epf_device *epf, int barno, size_t size, 
 		size = 128U;
 	}
 
-	if (align != 0U) {
-		size = ROUND_UP(size, align);
-	} else {
-		size = (size_t)NHPOT(size);
+	if (align != 0U && !IS_POWER_OF_TWO(align)) {
+		return NULL;
+	}
+
+	size = (size_t)NHPOT(MAX(size, align));
+	if (size == 0U) {
+		return NULL;
 	}
 
 	bar = epf->bar;

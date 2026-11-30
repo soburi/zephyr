@@ -234,6 +234,12 @@ Libraries / Subsystems
       the cache, and new events report added and removed entries. The hostap backend
       implements import, export, and selective flush. (:github:`115470`)
 
+* PCIe
+
+  * Applications can implement PCIe endpoint functions independently of the endpoint controller.
+    The :zephyr:code-sample:`pcie-epf-test` sample demonstrates testing a Zephyr endpoint
+    from a Linux host using QEMU.
+
 * PTP Clock
 
   * :c:func:`ptp_clock_adjust_rate` adjusts the clock rate by an offset in scaled parts per

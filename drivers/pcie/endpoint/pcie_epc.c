@@ -48,8 +48,12 @@ int pcie_epc_get_next_free_bar(const struct pcie_epc_features *epc_features, int
 {
 	unsigned long free_bar;
 
-	if (epc_features == NULL) {
+	if (epc_features == NULL || barno < 0) {
 		return -EINVAL;
+	}
+
+	if (barno >= PCIE_CONF_BAR_COUNT) {
+		return -ENOENT;
 	}
 
 	/* If 'bar - 1' is a 64-bit BAR, move to the next BAR */
@@ -368,7 +372,7 @@ void pcie_epc_clear_bar(const struct device *dev, uint8_t funcno, struct pcie_ep
 {
 	struct pcie_epc_ctrl *epc;
 
-	if (dev == NULL || bar == NULL) {
+	if (dev == NULL || bar == NULL || bar->barno < 0 || bar->barno >= PCIE_CONF_BAR_COUNT) {
 		return;
 	}
 
@@ -388,7 +392,7 @@ int pcie_epc_set_bar(const struct device *dev, uint8_t funcno, struct pcie_epf_b
 	struct pcie_epc_ctrl *epc;
 	int ret;
 
-	if (dev == NULL || bar == NULL) {
+	if (dev == NULL || bar == NULL || bar->barno < 0 || bar->barno >= PCIE_CONF_BAR_COUNT) {
 		return -EINVAL;
 	}
 

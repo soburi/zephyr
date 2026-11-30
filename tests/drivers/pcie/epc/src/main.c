@@ -16,7 +16,13 @@ struct test_function {
 	uint32_t unbinds;
 };
 
-static struct pcie_epc_ctrl controller;
+struct test_controller_data {
+	struct pcie_epc_ctrl epc;
+	struct k_heap dma_heap;
+	uint8_t dma_buffer[512];
+};
+
+static struct test_controller_data controller;
 static const struct pcie_epc_config config = {.max_functions = 1U};
 
 static int controller_start(const struct device *dev)
@@ -35,7 +41,10 @@ static int controller_stop(const struct device *dev)
 
 static int controller_init(const struct device *dev)
 {
-	return pcie_epc_init(dev, NULL);
+	struct test_controller_data *data = dev->data;
+
+	k_heap_init(&data->dma_heap, data->dma_buffer, sizeof(data->dma_buffer));
+	return pcie_epc_init(dev, &data->dma_heap);
 }
 
 static DEVICE_API(pcie_epc, controller_api) = {
@@ -184,6 +193,34 @@ ZTEST(pcie_epc, test_unsupported_operations)
 	zassert_equal(pcie_epc_get_msix(dev, 0U), -ENOTSUP);
 	zassert_equal(pcie_epc_dma_xfer(dev, 0x1000U, 0x2000U, 16U, true), -ENOTSUP);
 	zassert_equal(pcie_epc_dma_xfer(dev, 0x1000U, 0x2000U, 0U, true), -EINVAL);
+}
+
+ZTEST(pcie_epc, test_bar_index_bounds)
+{
+	struct pcie_epc_features features = {0};
+	struct pcie_epf_bar bar = {.barno = -1};
+	const struct device *dev = DEVICE_GET(test_epc);
+
+	zassert_equal(pcie_epc_set_bar(dev, 0U, &bar), -EINVAL);
+	zassert_equal(pcie_epc_get_next_free_bar(&features, bar.barno), -EINVAL);
+	bar.barno = PCIE_CONF_BAR_COUNT;
+	zassert_equal(pcie_epc_set_bar(dev, 0U, &bar), -EINVAL);
+	zassert_equal(pcie_epc_get_next_free_bar(&features, bar.barno), -ENOENT);
+}
+
+ZTEST(pcie_epc, test_aligned_bar_size)
+{
+	struct pcie_epf_device epf = {.epc = DEVICE_GET(test_epc)};
+	void *addr;
+
+	/* native_sim has no physical RAM mapping for a BAR backing allocation. */
+	zassume_false(IS_ENABLED(CONFIG_ARCH_POSIX));
+	addr = pcie_epf_alloc_space(&epf, 0, 192U, 32U);
+	zassert_not_null(addr);
+	zassert_equal(epf.bar[0].size, 256U);
+	zassert_true(IS_ALIGNED(addr, 32U));
+	pcie_epf_free_space(&epf, 0, addr);
+	zassert_is_null(pcie_epf_alloc_space(&epf, 0, SIZE_MAX, 32U));
 }
 
 ZTEST(pcie_epc, test_window_bitmap_bounds)
