@@ -2,3 +2,5 @@ series:
 - name: xenvm
   socs:
   - name: xenvm
+  socs:
+  - name: xenvm_x86_64

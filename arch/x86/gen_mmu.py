@@ -662,6 +662,14 @@ def parse_args():
                                 and execution disabled.
                             '''),
     )
+    parser.add_argument(
+        "--reserve",
+        nargs=2,
+        action="append",
+        type=lambda value: int(value, 0),
+        metavar=("ADDRESS", "SIZE"),
+        help="Reserve page tables for a virtual address range without mapping pages",
+    )
     parser.add_argument("-v", "--verbose", action="count", help="Print extra debugging information")
     args = parser.parse_args()
     if "VERBOSE" in os.environ:
@@ -851,6 +859,8 @@ def main():
     pt = pclass(ptables_phys)
     # Instantiate all the paging structures for the address space
     pt.reserve(vm_base, vm_size)
+    for address, size in args.reserve or []:
+        pt.reserve_unaligned(address, size)
     # Map the zephyr image
     map_flags = map_flags | FLAG_P
     pt.map(image_base_phys, image_base, image_size, map_flags | ENTRY_RW)

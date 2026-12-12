@@ -81,6 +81,13 @@ SECTIONS
 	_lorodata_size = _lodata_start - _lorodata_start;
 	_lodata_size = _lodata_end - _lodata_start;
 
+#ifdef CONFIG_XEN
+	.note.Xen :
+	{
+		KEEP(*(.note.Xen))
+	} > LOCORE
+#endif
+
 	/*
 	 * The rest of the system is loaded in "normal" memory (typically
 	 * placed above 1MB to avoid the by memory hole at 0x90000-0xFFFFF).
