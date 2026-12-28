@@ -193,6 +193,10 @@ ZTEST(pcie_epc, test_unsupported_operations)
 	zassert_equal(pcie_epc_get_msi(dev, 0U), -ENOTSUP);
 	zassert_equal(pcie_epc_set_msix(dev, 0U, 1U, 0, 0U), -ENOTSUP);
 	zassert_equal(pcie_epc_set_msix(dev, 0U, 0U, 0, 0U), -EINVAL);
+	zassert_equal(pcie_epc_set_msix(dev, 0U, 1U, -1, 0U), -EINVAL);
+	zassert_equal(pcie_epc_set_msix(dev, 0U, 1U, PCIE_CONF_BAR_COUNT, 0U), -EINVAL);
+	zassert_equal(pcie_epc_set_msix(dev, 0U, 1U, 0, 4U), -EINVAL);
+	zassert_equal(pcie_epc_set_msix(dev, 0U, 1U, PCIE_CONF_BAR_COUNT - 1, 8U), -ENOTSUP);
 	zassert_equal(pcie_epc_get_msix(dev, 0U), -ENOTSUP);
 	zassert_equal(pcie_epc_dma_xfer(dev, 0x1000U, 0x2000U, 16U, true), -ENOTSUP);
 	zassert_equal(pcie_epc_dma_xfer(dev, 0x1000U, 0x2000U, 0U, true), -EINVAL);
@@ -376,7 +380,7 @@ static DEVICE_API(pcie_epc, mapping_api) = {
 	.map_msi_irq = controller_map_msi_irq,
 };
 
-ZTEST(pcie_epc, test_map_msix_last_vector)
+ZTEST(pcie_epc, test_map_msi_irq)
 {
 	struct pcie_epc_ctrl epc = {0};
 	const struct device dev = {.data = &epc, .config = &config, .api = &mapping_api};
@@ -384,6 +388,10 @@ ZTEST(pcie_epc, test_map_msix_last_vector)
 	uint32_t msi_offset;
 
 	zassert_ok(pcie_epc_init(&dev, NULL));
+	zassert_equal(pcie_epc_map_msi_irq(&dev, 0U, 0x1000U, 1U, 4U, NULL, &msi_offset),
+		      -EINVAL);
+	zassert_equal(pcie_epc_map_msi_irq(&dev, 0U, 0x1000U, 1U, 4U, &msi_data, NULL),
+		      -EINVAL);
 	zassert_ok(pcie_epc_map_msi_irq(&dev, 0U, 0x1000U, 2048U, 4U, &msi_data, &msi_offset));
 	zassert_equal(msi_data, 2048U);
 }

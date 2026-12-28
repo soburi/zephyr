@@ -7,6 +7,7 @@ config PCIE_EPC_QEMU
 	depends on DT_HAS_QEMU_PCIE_EPC_ENABLED
 	depends on PCIE_EPC
 	depends on PCIE
+	depends on 64BIT
 	help
 	  Driver for the QEMU PCI endpoint controller device. The device is
 	  provided by the out-of-tree QEMU PCI endpoint controller emulation

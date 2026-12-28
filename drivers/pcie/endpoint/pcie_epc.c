@@ -193,7 +193,7 @@ int pcie_epc_map_msi_irq(const struct device *dev, uint8_t funcno, uintptr_t phy
 	struct pcie_epc_ctrl *epc;
 	int ret;
 
-	if (dev == NULL) {
+	if (dev == NULL || msi_data == NULL || msi_addr_offset == NULL) {
 		return -EINVAL;
 	}
 
@@ -311,7 +311,8 @@ int pcie_epc_set_msix(const struct device *dev, uint8_t funcno, uint16_t interru
 	}
 
 	epc = dev->data;
-	if (!pcie_epc_funcno_valid(dev, funcno) || interrupts < 1U || interrupts > 2048U) {
+	if (!pcie_epc_funcno_valid(dev, funcno) || interrupts < 1U || interrupts > 2048U ||
+	    barno < 0 || barno >= PCIE_CONF_BAR_COUNT || !IS_ALIGNED(offset, 8U)) {
 		return -EINVAL;
 	}
 

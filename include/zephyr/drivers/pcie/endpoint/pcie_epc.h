@@ -306,11 +306,9 @@ int pcie_epc_raise_irq(const struct device *dev, uint8_t funcno, enum pcie_epc_i
  * @param phys_addr       The physical address of the outbound region
  * @param interrupt_num   The MSI or MSI-X interrupt number with range (1-N)
  * @param entry_size      Size of Outbound address region for each interrupt
- * @param msi_data        The data that should be written in order to raise
- *                        MSI interrupt with interrupt number as 'interrupt
- *                        num'
- * @param msi_addr_offset Offset of MSI address from the aligned outbound
- *                        address to which the MSI address is mapped
+ * @param[out] msi_data        Required output for the data to write to raise the interrupt.
+ * @param[out] msi_addr_offset Required output for the offset of the MSI address from the
+ *                             aligned outbound address.
  *
  * @retval 0 Success
  * @retval -EINVAL Invalid argument
@@ -367,8 +365,8 @@ int pcie_epc_get_msix(const struct device *dev, uint8_t funcno);
  * @param dev        The EPC device on which MSI-X has to be configured
  * @param funcno     The physical endpoint function number in the EPC device
  * @param interrupts Number of MSI-X interrupts required by the EPF
- * @param barno      BAR where the MSI-X table resides
- * @param offset     Offset pointing to the start of MSI-X table
+ * @param barno      BAR index from 0 to PCIE_CONF_BAR_COUNT - 1
+ * @param offset     8-byte aligned offset of the MSI-X table within the BAR
  *
  * @retval 0 Success
  * @retval -EINVAL Invalid argument

@@ -239,6 +239,10 @@ static void qemu_epc_clear_bar(const struct device *dev, uint8_t funcno, struct 
 	uint8_t mask;
 
 	base = qemu_epc_func_base(qep, funcno);
+	/* QEMU checks the BAR size independently of the advertised mask. */
+	qemu_epc_bar_cfg_write8(qep, base + QEMU_EPC_BAR_CFG_OFF_NUMBER, bar->barno);
+	qemu_epc_bar_cfg_write64(qep, base + QEMU_EPC_BAR_CFG_OFF_SIZE, 0U);
+	qemu_epc_bar_cfg_write64(qep, base + QEMU_EPC_BAR_CFG_OFF_PHYS_ADDR, 0U);
 	mask = qemu_epc_bar_cfg_read8(qep, base + QEMU_EPC_BAR_CFG_OFF_MASK) & ~BIT(bar->barno);
 	qemu_epc_bar_cfg_write8(qep, base + QEMU_EPC_BAR_CFG_OFF_MASK, mask);
 }
