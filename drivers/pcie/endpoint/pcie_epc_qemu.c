@@ -239,7 +239,6 @@ static void qemu_epc_clear_bar(const struct device *dev, uint8_t funcno, struct 
 	uint8_t mask;
 
 	base = qemu_epc_func_base(qep, funcno);
-	/* QEMU checks the BAR size independently of the advertised mask. */
 	qemu_epc_bar_cfg_write8(qep, base + QEMU_EPC_BAR_CFG_OFF_NUMBER, bar->barno);
 	qemu_epc_bar_cfg_write64(qep, base + QEMU_EPC_BAR_CFG_OFF_SIZE, 0U);
 	qemu_epc_bar_cfg_write64(qep, base + QEMU_EPC_BAR_CFG_OFF_PHYS_ADDR, 0U);
@@ -387,6 +386,27 @@ static int qemu_epc_map_bar(pcie_bdf_t bdf, uint8_t barno, mm_reg_t *base, size_
 	return 0;
 }
 
+static void qemu_epc_reset_mappings(struct qemu_epc_s *qep)
+{
+	/* The emulated controller can retain mappings across a guest reboot. */
+	if (qep->epc1) {
+		qemu_epc_ctl_write8(qep, QEMU_EPC_CTRL_OFF_START, 0U);
+	}
+
+	qemu_epc_bar_cfg_write8(qep, QEMU_EPC_BAR_CFG_OFF_MASK, 0U);
+	for (uint8_t i = 0U; i < PCIE_CONF_BAR_COUNT; i++) {
+		qemu_epc_bar_cfg_write8(qep, QEMU_EPC_BAR_CFG_OFF_NUMBER, i);
+		qemu_epc_bar_cfg_write64(qep, QEMU_EPC_BAR_CFG_OFF_SIZE, 0U);
+		qemu_epc_bar_cfg_write64(qep, QEMU_EPC_BAR_CFG_OFF_PHYS_ADDR, 0U);
+	}
+
+	qemu_epc_ctl_write32(qep, QEMU_EPC_CTRL_OFF_OB_MAP_MASK, 0U);
+	for (uint32_t i = 0U; i < QEMU_EPC_NUM_OB_WINDOWS; i++) {
+		qemu_epc_ctl_write32(qep, QEMU_EPC_CTRL_OFF_OB_IDX, i);
+		qemu_epc_ctl_write64(qep, QEMU_EPC_CTRL_OFF_OB_MAP_SIZE, 0U);
+	}
+}
+
 static int qemu_epc_init(const struct device *dev)
 {
 	const struct qemu_epc_config_s *cfg = dev->config;
@@ -404,7 +424,8 @@ static int qemu_epc_init(const struct device *dev)
 		return -ENODEV;
 	}
 
-	pcie_set_cmd(cfg->pcie->bdf, PCIE_CONF_CMDSTAT_MEM | PCIE_CONF_CMDSTAT_MASTER, true);
+	pcie_set_cmd(cfg->pcie->bdf, PCIE_CONF_CMDSTAT_MASTER, false);
+	pcie_set_cmd(cfg->pcie->bdf, PCIE_CONF_CMDSTAT_MEM, true);
 
 	ret = qemu_epc_map_bar(cfg->pcie->bdf, QEMU_EPC_BAR_PCI_CFG, &qep->cfg_base, NULL);
 	if (ret != 0) {
@@ -423,6 +444,10 @@ static int qemu_epc_init(const struct device *dev)
 		LOG_ERR("Cannot map ctrl register");
 		return ret;
 	}
+
+	qep->epc1 = ctl_size >= QEMU_EPC_ACCESS_ABI + sizeof(uint32_t) &&
+		    qemu_epc_ctl_read32(qep, QEMU_EPC_ACCESS_ABI) == QEMU_EPC_ACCESS_ABI_EPC1;
+	qemu_epc_reset_mappings(qep);
 
 	phys = qemu_epc_ctl_read64(qep, QEMU_EPC_CTRL_OFF_WIN_START);
 	win_pages = qemu_epc_ctl_read64(qep, QEMU_EPC_CTRL_OFF_WIN_SIZE) / QEMU_EPC_ALIGN_PAGE_SIZE;
@@ -464,9 +489,6 @@ static int qemu_epc_init(const struct device *dev)
 		return ret;
 	}
 
-	qep->epc1 = ctl_size >= QEMU_EPC_ACCESS_ABI + sizeof(uint32_t) &&
-		    qemu_epc_ctl_read32(qep, QEMU_EPC_ACCESS_ABI) == QEMU_EPC_ACCESS_ABI_EPC1;
-
 	device_map(&virt, phys, size, K_MEM_CACHE_NONE);
 
 	qep->mem = (struct pcie_epc_mem){
@@ -482,6 +504,7 @@ static int qemu_epc_init(const struct device *dev)
 		return ret;
 	}
 
+	pcie_set_cmd(cfg->pcie->bdf, PCIE_CONF_CMDSTAT_MASTER, true);
 	return 0;
 }
 

@@ -516,6 +516,11 @@ int pcie_epc_add_epf(const struct device *dev, struct pcie_epf_device *epf)
 	} else {
 		key = k_spin_lock(&epc->epf_lock);
 		sys_dlist_append(&epc->epf, &epf->epc_node);
+		/* Initialization may have completed before or during bind(). */
+		if (epc->core_initialized && epf->event_ops != NULL &&
+		    epf->event_ops->core_init != NULL) {
+			epf->event_ops->core_init(epf);
+		}
 		k_spin_unlock(&epc->epf_lock, key);
 		ret = 0;
 	}
@@ -585,6 +590,10 @@ static void pcie_epc_notify_all(const struct device *dev, enum pcie_epc_event ev
 
 	/* Keep the targets alive until their ISR-safe callbacks return. */
 	key = k_spin_lock(&epc->epf_lock);
+	if (event == PCIE_EPC_EVENT_CORE_INIT) {
+		epc->core_initialized = true;
+	}
+
 	SYS_DLIST_FOR_EACH_CONTAINER(&epc->epf, epf, epc_node) {
 		const struct pcie_epc_event_ops *ops = epf->event_ops;
 		void (*cb)(struct pcie_epf_device *epf) = NULL;
@@ -633,6 +642,21 @@ void pcie_epc_init_notify(const struct device *dev)
 	pcie_epc_notify_all(dev, PCIE_EPC_EVENT_CORE_INIT);
 }
 
+void pcie_epc_deinit_notify(const struct device *dev)
+{
+	struct pcie_epc_ctrl *epc;
+	k_spinlock_key_t key;
+
+	if (dev == NULL) {
+		return;
+	}
+
+	epc = dev->data;
+	key = k_spin_lock(&epc->epf_lock);
+	epc->core_initialized = false;
+	k_spin_unlock(&epc->epf_lock, key);
+}
+
 void pcie_epc_bme_notify(const struct device *dev)
 {
 	pcie_epc_notify_all(dev, PCIE_EPC_EVENT_BME);
@@ -649,6 +673,7 @@ int pcie_epc_init(const struct device *dev, struct k_heap *dmaheap)
 	epc = dev->data;
 	epc->dev = dev;
 	epc->dmaheap = dmaheap;
+	epc->core_initialized = false;
 	k_mutex_init(&epc->lock);
 	sys_dlist_init(&epc->epf);
 

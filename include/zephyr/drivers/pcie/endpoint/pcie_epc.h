@@ -198,8 +198,10 @@ struct pcie_epc_ctrl {
 	struct k_mutex lock;
 	/** Bitmap to manage physical function number */
 	unsigned long funcno_map;
-	/** Protects the list of endpoint functions against ISR context */
+	/** Protects the EPF list and core initialization state against ISR context */
 	struct k_spinlock epf_lock;
+	/** Core initialization has completed and newly bound EPFs must be notified */
+	bool core_initialized;
 	/** Indicates if the PCI link has been started */
 	bool started;
 };
@@ -531,10 +533,23 @@ void pcie_epc_linkdown(const struct device *dev);
  *
  * Invokes the core_init callback of every EPF device, in the same context
  * and under the same rules as pcie_epc_linkup(). Can be called from an ISR.
+ * Functions bound later receive the callback during pcie_epc_add_epf()
+ * after a successful bind, until pcie_epc_deinit_notify() is called.
  *
  * @param dev The EPC device whose core initialization is completed
  */
 void pcie_epc_init_notify(const struct device *dev);
+
+/**
+ * @brief Mark the EPC core as no longer initialized.
+ *
+ * Newly bound functions must wait for the next pcie_epc_init_notify().
+ * Stopping the link alone does not invalidate core initialization.
+ * Can be called from an ISR.
+ *
+ * @param dev The EPC device whose core was deinitialized
+ */
+void pcie_epc_deinit_notify(const struct device *dev);
 
 /**
  * @brief Notify the EPF devices that the EPC device has received the BME

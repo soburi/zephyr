@@ -159,6 +159,58 @@ ZTEST(pcie_epc, test_remove_lifecycle)
 	}
 }
 
+struct core_init_function {
+	struct pcie_epf_device epf;
+	bool notify_during_bind;
+	uint32_t notifications;
+};
+
+static int core_init_bind(struct pcie_epf_device *epf)
+{
+	struct core_init_function *function = CONTAINER_OF(epf, struct core_init_function, epf);
+
+	if (function->notify_during_bind) {
+		pcie_epc_init_notify(epf->epc);
+	}
+	return 0;
+}
+
+static void function_core_init(struct pcie_epf_device *epf)
+{
+	struct core_init_function *function = CONTAINER_OF(epf, struct core_init_function, epf);
+
+	zassert_true(epf->is_bound);
+	function->notifications++;
+}
+
+ZTEST(pcie_epc, test_core_init_notification)
+{
+	static const struct pcie_epf_ops ops = {.bind = core_init_bind};
+	static const struct pcie_epc_event_ops events = {.core_init = function_core_init};
+	struct core_init_function function = {.epf = {.ops = &ops, .event_ops = &events}};
+	const struct device *dev = DEVICE_GET(test_epc);
+
+	pcie_epc_init_notify(dev);
+	zassert_ok(pcie_epc_add_epf(dev, &function.epf));
+	zassert_equal(function.notifications, 1U);
+	zassert_ok(pcie_epc_remove_epf(dev, &function.epf));
+
+	pcie_epc_deinit_notify(dev);
+	function.notify_during_bind = true;
+	zassert_ok(pcie_epc_add_epf(dev, &function.epf));
+	zassert_equal(function.notifications, 2U);
+	zassert_ok(pcie_epc_remove_epf(dev, &function.epf));
+
+	pcie_epc_deinit_notify(dev);
+	function.notify_during_bind = false;
+	zassert_ok(pcie_epc_add_epf(dev, &function.epf));
+	zassert_equal(function.notifications, 2U);
+	pcie_epc_init_notify(dev);
+	zassert_equal(function.notifications, 3U);
+	zassert_ok(pcie_epc_remove_epf(dev, &function.epf));
+	pcie_epc_deinit_notify(dev);
+}
+
 ZTEST(pcie_epc, test_fixed_header)
 {
 	struct pcie_epf_header header = {.vendorid = 0x1234U};
