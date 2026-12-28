@@ -1,0 +1,9 @@
+# SPDX-FileCopyrightText: Copyright The Zephyr Project Contributors
+# SPDX-License-Identifier: Apache-2.0
+
+board:
+  name: hifive_premier_p550
+  full_name: HiFive Premier P550
+  vendor: sifive
+  socs:
+    - name: eic7700

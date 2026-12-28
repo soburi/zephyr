@@ -20,6 +20,16 @@ config SDHC_DWCMSHC_ADMA2
 	  version, platform quirks, and DMA address constraints permit it.
 	  Disable this option to force all data transfers to use PIO.
 
+config SDHC_DWCMSHC_ESWIN
+	bool "ESWIN EIC7700 DWC MSHC controllers"
+	default y
+	depends on DT_HAS_ESWIN_EIC7700_DWCMSHC_ENABLED
+	select GPIO if $(dt_compat_any_has_prop,$(DT_COMPAT_ESWIN_EIC7700_DWCMSHC),cd-gpios)
+	select SDHC_DWCMSHC
+	help
+	  Use the SD and eMMC controllers with clocks and PHY configured
+	  by the boot firmware.
+
 config SDHC_DWCMSHC_ROCKCHIP
 	bool "Rockchip DWC MSHC SDHCI controllers"
 	default y

@@ -1,0 +1,181 @@
+/*
+ * SPDX-FileCopyrightText: Copyright The Zephyr Project Contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/dts-v1/;
+
+#include <zephyr/dt-bindings/gpio/gpio.h>
+#include <eswin/eic7700.dtsi>
+
+/ {
+	model = "SiFive HiFive Premier P550";
+	compatible = "sifive,hifive-premier-p550", "eswin,eic7700";
+
+	chosen {
+		zephyr,console = &uart0;
+		zephyr,shell-uart = &uart0;
+		zephyr,sram = &sram0;
+	};
+
+	/* Use 64 MiB of DDR above the OpenSBI firmware. */
+	sram0: memory@80200000 {
+		device_type = "memory";
+		reg = <0x0 0x80200000 0x0 DT_SIZE_M(64)>;
+	};
+};
+
+&uart0 {
+	current-speed = <115200>;
+	status = "okay";
+};
+
+&uart2 {
+	current-speed = <115200>;
+	status = "okay";
+};
+
+&gpio0 {
+	status = "okay";
+};
+
+&gpio1 {
+	status = "okay";
+};
+
+&gpio2 {
+	status = "okay";
+};
+
+&gpio3 {
+	status = "okay";
+};
+
+&i2c10 {
+	status = "okay";
+
+	board_eeprom: eeprom@50 {
+		compatible = "atmel,at24";
+		reg = <0x50>;
+		size = <256>;
+		pagesize = <8>;
+		address-width = <8>;
+		timeout = <5>;
+		read-only;
+	};
+};
+
+&i2c11 {
+	status = "okay";
+
+	pac1934: power-monitor@10 {
+		compatible = "microchip,pac193x";
+		reg = <0x10>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		channel@1 {
+			reg = <1>;
+			friendly-name = "VDD_SOM";
+			microchip,shunt-resistor-micro-ohms = <1000>;
+		};
+
+		channel@2 {
+			reg = <2>;
+			friendly-name = "VDD_SOC";
+			microchip,shunt-resistor-micro-ohms = <1000>;
+		};
+
+		channel@3 {
+			reg = <3>;
+			friendly-name = "VDD_CPU";
+			microchip,shunt-resistor-micro-ohms = <1000>;
+		};
+
+		channel@4 {
+			reg = <4>;
+			friendly-name = "VDD_LPDDR";
+			microchip,shunt-resistor-micro-ohms = <1000>;
+		};
+	};
+
+	ina226: power-monitor@44 {
+		compatible = "ti,ina226";
+		reg = <0x44>;
+		rshunt-micro-ohms = <1000>;
+		current-lsb-microamps = <1000>;
+	};
+};
+
+&emmc {
+	bus-width = <8>;
+	max-bus-freq = <DT_FREQ_M(25)>;
+	non-removable;
+	status = "okay";
+
+	mmc-disk {
+		compatible = "zephyr,mmc-disk";
+		disk-name = "MMC";
+	};
+};
+
+&sdio0 {
+	bus-width = <4>;
+	max-bus-freq = <DT_FREQ_M(25)>;
+	cd-gpios = <&gpio0 13 GPIO_ACTIVE_LOW>;
+	status = "okay";
+
+	sd-disk {
+		compatible = "zephyr,sdmmc-disk";
+		disk-name = "SD";
+	};
+};
+
+&sdio1 {
+	bus-width = <4>;
+	max-bus-freq = <DT_FREQ_M(25)>;
+	non-removable;
+};
+
+&gmac0 {
+	phy-handle = <&phy0>;
+	phy-connection-type = "rgmii-id";
+	zephyr,random-mac-address;
+};
+
+&mdio0 {
+	phy0: ethernet-phy@0 {
+		compatible = "realtek,rtl8211f";
+		reg = <0>;
+		default-speeds = "1000BASE Full-Duplex";
+		status = "disabled";
+	};
+};
+
+&gmac1 {
+	phy-handle = <&phy1>;
+	phy-connection-type = "rgmii-id";
+	zephyr,random-mac-address;
+};
+
+&mdio1 {
+	phy1: ethernet-phy@0 {
+		compatible = "realtek,rtl8211f";
+		reg = <0>;
+		default-speeds = "1000BASE Full-Duplex";
+		status = "disabled";
+	};
+};
+
+&pwm0 {
+	status = "okay";
+};
+
+/* TIMER1 and TIMER2 are reserved for the low-power CPU. */
+&timer0 {
+	status = "okay";
+};
+
+&timer3 {
+	status = "okay";
+};

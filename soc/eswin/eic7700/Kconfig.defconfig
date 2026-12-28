@@ -1,0 +1,60 @@
+# Copyright (c) 2017 Jean-Paul Etienne <fractalclone@gmail.com>
+# Copyright (c) 2024 Antmicro <www.antmicro.com>
+# Copyright (c) 2026 Chris Sanford
+# SPDX-License-Identifier: Apache-2.0
+
+if SOC_SERIES_EIC7700
+
+config SYS_CLOCK_HW_CYCLES_PER_SEC
+	default $(dt_node_int_prop_int,/cpus,timebase-frequency)
+
+# The DesignWare driver expects the APB clock rate in MHz.
+config I2C_DW_CLOCK_SPEED
+	default 200
+
+config SPI_DW_ACCESS_WORD_ONLY
+	default y
+
+config DMA_DW_AXI_MAX_BURST_TXN_LEN
+	default 16
+
+if SMP
+
+config MP_MAX_NUM_CPUS
+	default 4
+
+config PM_CPU_OPS
+	default y
+
+choice RISCV_SMP_IPI_IMPL
+	default RISCV_SMP_IPI_SBI
+
+endchoice
+
+endif # SMP
+
+config RISCV_SOC_INTERRUPT_INIT
+	default y
+
+config 2ND_LVL_ISR_TBL_OFFSET
+	default 12
+
+config 2ND_LVL_INTR_00_OFFSET
+	default 11
+
+config 2ND_LEVEL_INTERRUPT_BITS
+	default 10
+
+config MAX_IRQ_PER_AGGREGATOR
+	default 521
+
+config NUM_IRQS
+	default 533
+
+configdefault FPU
+	default y
+
+config RISCV_IMPRECISE_FPU_STATE_TRACKING
+	default y if FPU
+
+endif # SOC_SERIES_EIC7700

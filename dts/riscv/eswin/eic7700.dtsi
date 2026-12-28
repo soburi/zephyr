@@ -1,0 +1,564 @@
+/*
+ * SPDX-FileCopyrightText: Copyright The Zephyr Project Contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+#include <zephyr/dt-bindings/i2c/i2c.h>
+#include <freq.h>
+#include <mem.h>
+
+/ {
+	#address-cells = <2>;
+	#size-cells = <2>;
+
+	cpus {
+		#address-cells = <1>;
+		#size-cells = <0>;
+		timebase-frequency = <DT_FREQ_M(1)>;
+		riscv,privilege-modes = "m", "s", "u";
+
+		cpu@0 {
+			compatible = "sifive,p550", "riscv";
+			device_type = "cpu";
+			reg = <0>;
+			mmu-type = "riscv,sv48";
+			riscv,isa-base = "rv64i";
+			riscv,isa-extensions = "i", "m", "a", "f", "d", "c", "zicntr", "zicsr",
+					       "zifencei", "zba", "zbb";
+			status = "okay";
+
+			hlic0: interrupt-controller {
+				compatible = "riscv,cpu-intc";
+				#address-cells = <0>;
+				#interrupt-cells = <1>;
+				interrupt-controller;
+			};
+		};
+
+		cpu@1 {
+			compatible = "sifive,p550", "riscv";
+			device_type = "cpu";
+			reg = <1>;
+			mmu-type = "riscv,sv48";
+			riscv,isa-base = "rv64i";
+			riscv,isa-extensions = "i", "m", "a", "f", "d", "c", "zicntr", "zicsr",
+					       "zifencei", "zba", "zbb";
+			status = "okay";
+
+			hlic1: interrupt-controller {
+				compatible = "riscv,cpu-intc";
+				#address-cells = <0>;
+				#interrupt-cells = <1>;
+				interrupt-controller;
+			};
+		};
+
+		cpu@2 {
+			compatible = "sifive,p550", "riscv";
+			device_type = "cpu";
+			reg = <2>;
+			mmu-type = "riscv,sv48";
+			riscv,isa-base = "rv64i";
+			riscv,isa-extensions = "i", "m", "a", "f", "d", "c", "zicntr", "zicsr",
+					       "zifencei", "zba", "zbb";
+			status = "okay";
+
+			hlic2: interrupt-controller {
+				compatible = "riscv,cpu-intc";
+				#address-cells = <0>;
+				#interrupt-cells = <1>;
+				interrupt-controller;
+			};
+		};
+
+		cpu@3 {
+			compatible = "sifive,p550", "riscv";
+			device_type = "cpu";
+			reg = <3>;
+			mmu-type = "riscv,sv48";
+			riscv,isa-base = "rv64i";
+			riscv,isa-extensions = "i", "m", "a", "f", "d", "c", "zicntr", "zicsr",
+					       "zifencei", "zba", "zbb";
+			status = "okay";
+
+			hlic3: interrupt-controller {
+				compatible = "riscv,cpu-intc";
+				#address-cells = <0>;
+				#interrupt-cells = <1>;
+				interrupt-controller;
+			};
+		};
+	};
+
+	soc {
+		compatible = "simple-bus";
+		#address-cells = <2>;
+		#size-cells = <2>;
+		ranges;
+
+		plic: interrupt-controller@c000000 {
+			compatible = "sifive,plic-1.0.0";
+			reg = <0x0 0x0c000000 0x0 0x04000000>;
+			interrupt-controller;
+			#address-cells = <0>;
+			#interrupt-cells = <2>;
+			interrupts-extended = <&hlic0 11 &hlic0 9>,
+					      <&hlic1 11 &hlic1 9>,
+					      <&hlic2 11 &hlic2 9>,
+					      <&hlic3 11 &hlic3 9>;
+			riscv,max-priority = <7>;
+			riscv,ndev = <520>;
+		};
+
+		gmac0: ethernet@50400000 {
+			compatible = "eswin,eic7700-qos-eth", "snps,dwmac";
+			reg = <0x0 0x50400000 0x0 0x10000>;
+			interrupt-parent = <&plic>;
+			interrupts = <61 1>;
+			/* 200 MHz CSR clock divided by 102 for MDC. */
+			snps,clk-csr = <4>;
+			snps,perfect-filter-entries = <8>;
+			status = "disabled";
+
+			mdio0: mdio {
+				compatible = "snps,dwmac-mdio";
+				#address-cells = <1>;
+				#size-cells = <0>;
+				status = "disabled";
+			};
+		};
+
+		gmac1: ethernet@50410000 {
+			compatible = "eswin,eic7700-qos-eth", "snps,dwmac";
+			reg = <0x0 0x50410000 0x0 0x10000>;
+			interrupt-parent = <&plic>;
+			interrupts = <70 1>;
+			/* 200 MHz CSR clock divided by 102 for MDC. */
+			snps,clk-csr = <4>;
+			snps,perfect-filter-entries = <8>;
+			status = "disabled";
+
+			mdio1: mdio {
+				compatible = "snps,dwmac-mdio";
+				#address-cells = <1>;
+				#size-cells = <0>;
+				status = "disabled";
+			};
+		};
+
+		dma0: dma-controller@50430000 {
+			compatible = "snps,designware-dma-axi";
+			reg = <0x0 0x50430000 0x0 0x10000>;
+			interrupt-parent = <&plic>;
+			interrupts = <57 1>;
+			#dma-cells = <1>;
+			dma-channels = <12>;
+			dma-requests = <16>;
+			status = "disabled";
+		};
+
+		emmc: mmc@50450000 {
+			compatible = "eswin,eic7700-dwcmshc";
+			reg = <0x0 0x50450000 0x0 0x10000>;
+			interrupt-parent = <&plic>;
+			interrupts = <79 1>;
+			clock-frequency = <DT_FREQ_M(200)>;
+			status = "disabled";
+		};
+
+		sdio0: mmc@50460000 {
+			compatible = "eswin,eic7700-dwcmshc";
+			reg = <0x0 0x50460000 0x0 0x10000>;
+			interrupt-parent = <&plic>;
+			interrupts = <81 1>;
+			clock-frequency = <DT_FREQ_M(200)>;
+			status = "disabled";
+		};
+
+		sdio1: mmc@50470000 {
+			compatible = "eswin,eic7700-dwcmshc";
+			reg = <0x0 0x50470000 0x0 0x10000>;
+			interrupt-parent = <&plic>;
+			interrupts = <83 1>;
+			clock-frequency = <DT_FREQ_M(200)>;
+			status = "disabled";
+		};
+
+		wdt0: watchdog@50800000 {
+			compatible = "snps,designware-watchdog";
+			reg = <0x0 0x50800000 0x0 0x4000>;
+			interrupt-parent = <&plic>;
+			interrupts = <87 1>;
+			clock-frequency = <DT_FREQ_M(200)>;
+			status = "disabled";
+		};
+
+		wdt1: watchdog@50804000 {
+			compatible = "snps,designware-watchdog";
+			reg = <0x0 0x50804000 0x0 0x4000>;
+			interrupt-parent = <&plic>;
+			interrupts = <88 1>;
+			clock-frequency = <DT_FREQ_M(200)>;
+			status = "disabled";
+		};
+
+		wdt2: watchdog@50808000 {
+			compatible = "snps,designware-watchdog";
+			reg = <0x0 0x50808000 0x0 0x4000>;
+			interrupt-parent = <&plic>;
+			interrupts = <89 1>;
+			clock-frequency = <DT_FREQ_M(200)>;
+			status = "disabled";
+		};
+
+		wdt3: watchdog@5080c000 {
+			compatible = "snps,designware-watchdog";
+			reg = <0x0 0x5080c000 0x0 0x4000>;
+			interrupt-parent = <&plic>;
+			interrupts = <90 1>;
+			clock-frequency = <DT_FREQ_M(200)>;
+			status = "disabled";
+		};
+
+		spi0: spi@50810000 {
+			compatible = "snps,designware-spi";
+			reg = <0x0 0x50810000 0x0 0x4000>;
+			interrupt-parent = <&plic>;
+			interrupts = <91 1>;
+			clock-frequency = <DT_FREQ_M(200)>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+			fifo-depth = <32>;
+			max-xfer-size = <32>;
+			status = "disabled";
+		};
+
+		spi1: spi@50814000 {
+			compatible = "snps,designware-spi";
+			reg = <0x0 0x50814000 0x0 0x4000>;
+			interrupt-parent = <&plic>;
+			interrupts = <92 1>;
+			clock-frequency = <DT_FREQ_M(200)>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+			fifo-depth = <32>;
+			max-xfer-size = <32>;
+			status = "disabled";
+		};
+
+		pwm0: pwm@50818000 {
+			compatible = "eswin,eic7700-pwm";
+			reg = <0x0 0x50818000 0x0 0x4000>;
+			clock-frequency = <DT_FREQ_M(200)>;
+			#pwm-cells = <3>;
+			#address-cells = <1>;
+			#size-cells = <1>;
+			ranges = <0x0 0x0 0x50818000 0x4000>;
+			status = "disabled";
+
+			pwm_timer0: timer@0 {
+				compatible = "snps,dw-timers";
+				reg = <0x0 0x14>;
+				interrupt-parent = <&plic>;
+				interrupts = <93 1>;
+				clock-frequency = <DT_FREQ_M(200)>;
+				status = "disabled";
+			};
+
+			pwm_timer1: timer@14 {
+				compatible = "snps,dw-timers";
+				reg = <0x14 0x14>;
+				interrupt-parent = <&plic>;
+				interrupts = <94 1>;
+				clock-frequency = <DT_FREQ_M(200)>;
+				status = "disabled";
+			};
+
+			pwm_timer2: timer@28 {
+				compatible = "snps,dw-timers";
+				reg = <0x28 0x14>;
+				interrupt-parent = <&plic>;
+				interrupts = <95 1>;
+				clock-frequency = <DT_FREQ_M(200)>;
+				status = "disabled";
+			};
+		};
+
+		uart0: serial@50900000 {
+			compatible = "ns16550";
+			reg = <0x0 0x50900000 0x0 0x10000>;
+			interrupt-parent = <&plic>;
+			interrupts = <100 1>;
+			clock-frequency = <DT_FREQ_M(200)>;
+			reg-shift = <2>;
+			status = "disabled";
+		};
+
+		uart1: serial@50910000 {
+			compatible = "ns16550";
+			reg = <0x0 0x50910000 0x0 0x10000>;
+			interrupt-parent = <&plic>;
+			interrupts = <101 1>;
+			clock-frequency = <DT_FREQ_M(200)>;
+			reg-shift = <2>;
+			status = "disabled";
+		};
+
+		uart2: serial@50920000 {
+			compatible = "ns16550";
+			reg = <0x0 0x50920000 0x0 0x10000>;
+			interrupt-parent = <&plic>;
+			interrupts = <102 1>;
+			clock-frequency = <DT_FREQ_M(200)>;
+			reg-shift = <2>;
+			status = "disabled";
+		};
+
+		uart3: serial@50930000 {
+			compatible = "ns16550";
+			reg = <0x0 0x50930000 0x0 0x10000>;
+			interrupt-parent = <&plic>;
+			interrupts = <103 1>;
+			clock-frequency = <DT_FREQ_M(200)>;
+			reg-shift = <2>;
+			status = "disabled";
+		};
+
+		uart4: serial@50940000 {
+			compatible = "ns16550";
+			reg = <0x0 0x50940000 0x0 0x10000>;
+			interrupt-parent = <&plic>;
+			interrupts = <104 1>;
+			clock-frequency = <DT_FREQ_M(200)>;
+			reg-shift = <2>;
+			status = "disabled";
+		};
+
+		i2c0: i2c@50950000 {
+			compatible = "snps,designware-i2c";
+			reg = <0x0 0x50950000 0x0 0x10000>;
+			interrupt-parent = <&plic>;
+			interrupts = <105 1>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+			clock-frequency = <I2C_BITRATE_STANDARD>;
+			status = "disabled";
+		};
+
+		i2c1: i2c@50960000 {
+			compatible = "snps,designware-i2c";
+			reg = <0x0 0x50960000 0x0 0x10000>;
+			interrupt-parent = <&plic>;
+			interrupts = <106 1>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+			clock-frequency = <I2C_BITRATE_STANDARD>;
+			status = "disabled";
+		};
+
+		i2c2: i2c@50970000 {
+			compatible = "snps,designware-i2c";
+			reg = <0x0 0x50970000 0x0 0x10000>;
+			interrupt-parent = <&plic>;
+			interrupts = <107 1>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+			clock-frequency = <I2C_BITRATE_STANDARD>;
+			status = "disabled";
+		};
+
+		i2c3: i2c@50980000 {
+			compatible = "snps,designware-i2c";
+			reg = <0x0 0x50980000 0x0 0x10000>;
+			interrupt-parent = <&plic>;
+			interrupts = <108 1>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+			clock-frequency = <I2C_BITRATE_STANDARD>;
+			status = "disabled";
+		};
+
+		i2c4: i2c@50990000 {
+			compatible = "snps,designware-i2c";
+			reg = <0x0 0x50990000 0x0 0x10000>;
+			interrupt-parent = <&plic>;
+			interrupts = <109 1>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+			clock-frequency = <I2C_BITRATE_STANDARD>;
+			status = "disabled";
+		};
+
+		i2c5: i2c@509a0000 {
+			compatible = "snps,designware-i2c";
+			reg = <0x0 0x509a0000 0x0 0x10000>;
+			interrupt-parent = <&plic>;
+			interrupts = <110 1>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+			clock-frequency = <I2C_BITRATE_STANDARD>;
+			status = "disabled";
+		};
+
+		i2c6: i2c@509b0000 {
+			compatible = "snps,designware-i2c";
+			reg = <0x0 0x509b0000 0x0 0x10000>;
+			interrupt-parent = <&plic>;
+			interrupts = <111 1>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+			clock-frequency = <I2C_BITRATE_STANDARD>;
+			status = "disabled";
+		};
+
+		i2c7: i2c@509c0000 {
+			compatible = "snps,designware-i2c";
+			reg = <0x0 0x509c0000 0x0 0x10000>;
+			interrupt-parent = <&plic>;
+			interrupts = <112 1>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+			clock-frequency = <I2C_BITRATE_STANDARD>;
+			status = "disabled";
+		};
+
+		i2c8: i2c@509d0000 {
+			compatible = "snps,designware-i2c";
+			reg = <0x0 0x509d0000 0x0 0x10000>;
+			interrupt-parent = <&plic>;
+			interrupts = <113 1>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+			clock-frequency = <I2C_BITRATE_STANDARD>;
+			status = "disabled";
+		};
+
+		i2c9: i2c@509e0000 {
+			compatible = "snps,designware-i2c";
+			reg = <0x0 0x509e0000 0x0 0x10000>;
+			interrupt-parent = <&plic>;
+			interrupts = <114 1>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+			clock-frequency = <I2C_BITRATE_STANDARD>;
+			status = "disabled";
+		};
+
+		/* The DesignWare driver identifies each port by its data register offset. */
+
+		gpio0: gpio@51600000 {
+			compatible = "snps,designware-gpio";
+			reg = <0x0 0x51600000 0x0 0xc>;
+			interrupt-parent = <&plic>;
+			interrupts = <303 1 304 1 305 1 306 1>,
+				     <307 1 308 1 309 1 310 1>,
+				     <311 1 312 1 313 1 314 1>,
+				     <315 1 316 1 317 1 318 1>,
+				     <319 1 320 1 321 1 322 1>,
+				     <323 1 324 1 325 1 326 1>,
+				     <327 1 328 1 329 1 330 1>,
+				     <331 1 332 1 333 1 334 1>;
+			gpio-controller;
+			#gpio-cells = <2>;
+			ngpios = <32>;
+			status = "disabled";
+		};
+
+		gpio1: gpio@5160000c {
+			compatible = "snps,designware-gpio";
+			reg = <0x0 0x5160000c 0x0 0xc>;
+			gpio-controller;
+			#gpio-cells = <2>;
+			ngpios = <32>;
+			status = "disabled";
+		};
+
+		gpio2: gpio@51600018 {
+			compatible = "snps,designware-gpio";
+			reg = <0x0 0x51600018 0x0 0xc>;
+			gpio-controller;
+			#gpio-cells = <2>;
+			ngpios = <32>;
+			status = "disabled";
+		};
+
+		gpio3: gpio@51600024 {
+			compatible = "snps,designware-gpio";
+			reg = <0x0 0x51600024 0x0 0xc>;
+			gpio-controller;
+			#gpio-cells = <2>;
+			ngpios = <16>;
+			status = "disabled";
+		};
+
+		i2c10: i2c@51830000 {
+			compatible = "snps,designware-i2c";
+			reg = <0x0 0x51830000 0x0 0x8000>;
+			interrupt-parent = <&plic>;
+			interrupts = <290 1>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+			clock-frequency = <I2C_BITRATE_STANDARD>;
+			status = "disabled";
+		};
+
+		i2c11: i2c@51838000 {
+			compatible = "snps,designware-i2c";
+			reg = <0x0 0x51838000 0x0 0x8000>;
+			interrupt-parent = <&plic>;
+			interrupts = <291 1>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+			clock-frequency = <I2C_BITRATE_STANDARD>;
+			status = "disabled";
+		};
+
+		/* Each bank shares one PLIC line. Use its first 24 MHz counter. */
+		timer0: timer@51840000 {
+			compatible = "snps,dw-timers";
+			reg = <0x0 0x51840000 0x0 0x14>;
+			interrupt-parent = <&plic>;
+			interrupts = <345 1>;
+			clock-frequency = <DT_FREQ_M(24)>;
+			status = "disabled";
+		};
+
+		timer1: timer@51848000 {
+			compatible = "snps,dw-timers";
+			reg = <0x0 0x51848000 0x0 0x14>;
+			interrupt-parent = <&plic>;
+			interrupts = <346 1>;
+			clock-frequency = <DT_FREQ_M(24)>;
+			status = "disabled";
+		};
+
+		timer2: timer@51850000 {
+			compatible = "snps,dw-timers";
+			reg = <0x0 0x51850000 0x0 0x14>;
+			interrupt-parent = <&plic>;
+			interrupts = <347 1>;
+			clock-frequency = <DT_FREQ_M(24)>;
+			status = "disabled";
+		};
+
+		timer3: timer@51858000 {
+			compatible = "snps,dw-timers";
+			reg = <0x0 0x51858000 0x0 0x14>;
+			interrupt-parent = <&plic>;
+			interrupts = <348 1>;
+			clock-frequency = <DT_FREQ_M(24)>;
+			status = "disabled";
+		};
+
+		dma1: dma-controller@518c0000 {
+			compatible = "snps,designware-dma-axi";
+			reg = <0x0 0x518c0000 0x0 0x10000>;
+			interrupt-parent = <&plic>;
+			interrupts = <289 1>;
+			#dma-cells = <1>;
+			dma-channels = <16>;
+			dma-requests = <45>;
+			status = "disabled";
+		};
+	};
+};

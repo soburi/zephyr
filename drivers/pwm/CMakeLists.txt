@@ -23,6 +23,7 @@ zephyr_library_sources_ifdef(CONFIG_PWM_CC13XX_CC26XX_TIMER pwm_cc13xx_cc26xx_ti
 zephyr_library_sources_ifdef(CONFIG_PWM_CC23X0_TIMER pwm_cc23x0_timer.c)
 zephyr_library_sources_ifdef(CONFIG_PWM_ENE_KB106X pwm_ene_kb106x.c)
 zephyr_library_sources_ifdef(CONFIG_PWM_ENE_KB1200 pwm_ene_kb1200.c)
+zephyr_library_sources_ifdef(CONFIG_PWM_ESWIN pwm_eswin.c)
 zephyr_library_sources_ifdef(CONFIG_PWM_FAKE pwm_fake.c)
 zephyr_library_sources_ifdef(CONFIG_PWM_GD32 pwm_gd32.c)
 zephyr_library_sources_ifdef(CONFIG_PWM_GECKO pwm_gecko.c)

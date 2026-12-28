@@ -1,0 +1,22 @@
+# Copyright (c) 2026 Chris Sanford
+# SPDX-License-Identifier: Apache-2.0
+
+config SOC_FAMILY_ESWIN
+	bool
+
+config SOC_FAMILY
+	default "eswin" if SOC_FAMILY_ESWIN
+
+config SOC_SERIES_EIC7700
+	bool
+	select SOC_FAMILY_ESWIN
+
+config SOC_EIC7700
+	bool
+	select SOC_SERIES_EIC7700
+
+config SOC_SERIES
+	default "eic7700" if SOC_SERIES_EIC7700
+
+config SOC
+	default "eic7700" if SOC_EIC7700

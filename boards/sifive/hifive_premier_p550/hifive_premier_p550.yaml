@@ -1,0 +1,22 @@
+# SPDX-FileCopyrightText: Copyright The Zephyr Project Contributors
+# SPDX-License-Identifier: Apache-2.0
+
+identifier: hifive_premier_p550
+name: SiFive HiFive Premier P550
+type: mcu
+arch: riscv
+toolchain:
+  - zephyr
+ram: 65536
+supported:
+  - counter
+  - dma
+  - eeprom
+  - gpio
+  - i2c
+  - pwm
+  - sdhc
+  - sensor
+  - smp
+  - uart
+vendor: sifive

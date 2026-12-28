@@ -1,0 +1,18 @@
+# SPDX-FileCopyrightText: Copyright The Zephyr Project Contributors
+# SPDX-License-Identifier: Apache-2.0
+
+description: ESWIN EIC7700 DesignWare SD and eMMC controller
+
+compatible: "eswin,eic7700-dwcmshc"
+
+include: snps,dw-mshc.yaml
+
+properties:
+  clock-frequency:
+    type: int
+    required: true
+    description: Input clock frequency in Hz
+
+  cd-gpios:
+    type: phandle-array
+    description: Card detect GPIO

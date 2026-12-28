@@ -1,0 +1,25 @@
+# SPDX-FileCopyrightText: Copyright The Zephyr Project Contributors
+# SPDX-License-Identifier: Apache-2.0
+
+description: |
+  ESWIN EIC7700 PWM block. Each enabled snps,dw-timers child reserves
+  the corresponding PWM channel for use as an independent counter.
+
+compatible: "eswin,eic7700-pwm"
+
+include: [base.yaml, pwm-controller.yaml]
+
+properties:
+  reg:
+    required: true
+  clock-frequency:
+    type: int
+    required: true
+    description: Timer input clock frequency in Hz
+  "#pwm-cells":
+    const: 3
+
+pwm-cells:
+  - channel
+  - period
+  - flags

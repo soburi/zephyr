@@ -1,0 +1,18 @@
+# SPDX-FileCopyrightText: Copyright The Zephyr Project Contributors
+# SPDX-License-Identifier: Apache-2.0
+
+description: ESWIN EIC7700 DesignWare Ethernet QoS MAC
+
+compatible: "eswin,eic7700-qos-eth"
+
+include: snps,dwmac.yaml
+
+properties:
+  reg:
+    required: true
+  interrupts:
+    required: true
+  phy-handle:
+    required: true
+  snps,clk-csr:
+    required: true

@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: Copyright The Zephyr Project Contributors
+# SPDX-License-Identifier: Apache-2.0
+
+config PWM_ESWIN
+	bool "ESWIN EIC7700 PWM"
+	default y
+	depends on DT_HAS_ESWIN_EIC7700_PWM_ENABLED
+	help
+	  Enable PWM output on EIC7700 timers that are not reserved
+	  for the counter driver.

@@ -37,6 +37,8 @@ LOG_MODULE_REGISTER(dma_designware_axi, CONFIG_DMA_LOG_LEVEL);
 #define DMA_DW_AXI_COMPVERREG                    0x08
 #define DMA_DW_AXI_CFGREG                        0x10
 #define DMA_DW_AXI_CHENREG                       0x18
+#define DMA_DW_AXI_CHSUSPREG                     0x20
+#define DMA_DW_AXI_CHABORTREG                    0x28
 #define DMA_DW_AXI_INTSTATUSREG                  0x30
 #define DMA_DW_AXI_COMMONREG_INTCLEARREG         0x38
 #define DMA_DW_AXI_COMMONREG_INTSTATUS_ENABLEREG 0x40
@@ -79,17 +81,10 @@ LOG_MODULE_REGISTER(dma_designware_axi, CONFIG_DMA_LOG_LEVEL);
 
 #define DMA_DW_AXI_AXPROT   (DMA_DW_AXI_AXPROT_NON_SECURE)
 
-/* Channel enable by setting ch_en and ch_en_we */
-#define CH_EN(chan)    (BIT64(8 + chan) | BIT64(chan))
-/* Channel enable by setting ch_susp and ch_susp_we */
-#define CH_SUSP(chan)  (BIT64(24 + chan) | BIT64(16 + chan))
-/* Channel enable by setting ch_abort and ch_abort_we */
-#define CH_ABORT(chan) (BIT64(40 + chan) | BIT64(32 + chan))
-
-/* channel susp/resume write enable pos */
-#define CH_RESUME_WE(chan) (BIT64(24) + (chan))
-/* channel resume bit pos */
-#define CH_RESUME(chan)    (BIT64(16) + (chan))
+/* Controllers with up to eight channels pack all three fields in CHEN. */
+#define CH_EN_SHIFT    0U
+#define CH_SUSP_SHIFT  16U
+#define CH_ABORT_SHIFT 32U
 
 #define DMA_DW_AXI_CHAN_OFFSET(chan)             (0x100 * chan)
 
@@ -300,36 +295,49 @@ struct dma_dw_axi_dev_cfg {
 	uint32_t max_channel;
 };
 
-/**
- * @brief get current status of the channel
- *
- * @param dev Pointer to the device structure for the driver instance
- * @param channel channel number
- *
- * @retval status of the channel
- */
-static uint32_t dma_dw_axi_get_ch_status(const struct device *dev, uint32_t ch)
+static void dma_dw_axi_channel_write(const struct device *dev, uint32_t channel,
+				     uint32_t shift, bool set)
 {
-	uint32_t bit_status;
-	uint64_t ch_status;
-	uintptr_t reg_base = DEVICE_MMIO_NAMED_GET(dev, dma_mmio);
+	uintptr_t base = DEVICE_MMIO_NAMED_GET(dev, dma_mmio);
+	uint32_t offset = DMA_DW_AXI_CHENREG;
+	uint32_t width = 8U;
+	uint64_t value;
 
-	ch_status = sys_read64(reg_base + DMA_DW_AXI_CHENREG);
-
-	/* channel is active/busy in the dma transfer */
-	bit_status = ((ch_status >> ch) & 1);
-	if (bit_status) {
-		return DMA_DW_AXI_CH_ACTIVE;
+	if (DEV_CFG(dev)->max_channel > 8U) {
+		if (shift == CH_SUSP_SHIFT) {
+			offset = DMA_DW_AXI_CHSUSPREG;
+		} else if (shift == CH_ABORT_SHIFT) {
+			offset = DMA_DW_AXI_CHABORTREG;
+		}
+		width = 16U;
+		shift = 0U;
 	}
 
-	/* channel is currently suspended */
-	bit_status = ((ch_status >> (16 + ch)) & 1);
-	if (bit_status) {
+	/* Write the channel bit and its write-enable bit in one transaction. */
+	value = BIT64(shift + width + channel);
+	if (set) {
+		value |= BIT64(shift + channel);
+	}
+	sys_write64(value, base + offset);
+}
+
+static uint32_t dma_dw_axi_get_ch_status(const struct device *dev, uint32_t ch)
+{
+	uintptr_t base = DEVICE_MMIO_NAMED_GET(dev, dma_mmio);
+	uint64_t enabled = sys_read64(base + DMA_DW_AXI_CHENREG);
+	uint64_t suspended;
+
+	if (DEV_CFG(dev)->max_channel > 8U) {
+		suspended = sys_read64(base + DMA_DW_AXI_CHSUSPREG);
+	} else {
+		suspended = enabled >> CH_SUSP_SHIFT;
+	}
+
+	if ((suspended & BIT64(ch)) != 0U) {
 		return DMA_DW_AXI_CH_SUSPENDED;
 	}
 
-	/* channel is idle */
-	return DMA_DW_AXI_CH_IDLE;
+	return (enabled & BIT64(ch)) != 0U ? DMA_DW_AXI_CH_ACTIVE : DMA_DW_AXI_CH_IDLE;
 }
 
 static bool dma_dw_axi_is_chan_busy(uintptr_t reg_base, uint32_t channel)
@@ -757,7 +765,7 @@ static int dma_dw_axi_start(const struct device *dev, uint32_t channel)
 #endif
 
 	/* Enable the channel which will initiate DMA transfer */
-	sys_write64(CH_EN(channel), reg_base + DMA_DW_AXI_CHENREG);
+	dma_dw_axi_channel_write(dev, channel, CH_EN_SHIFT, true);
 	atomic_set(&chan_data->ch_state, dma_dw_axi_get_ch_status(dev, channel));
 	return 0;
 }
@@ -792,32 +800,21 @@ static int dma_dw_axi_stop(const struct device *dev, uint32_t channel)
 	 * Flush out FIFO and data will be lost. Then corresponding interrupt will
 	 * be raised for abort and CH_EN bit will be cleared from CHENREG register
 	 */
-	sys_write64(CH_SUSP(channel), reg_base + DMA_DW_AXI_CHENREG);
-
-	/* Try to disable the channel */
-	sys_clear_bit(reg_base + DMA_DW_AXI_CHENREG, channel);
-
-	/* Bit [channel+16] is the write-enable mask for the channel-enable
-	 * bit above. Hardware only latches the write to the enable bit
-	 * (channel) if its corresponding write-enable bit is also set in
-	 * the same write; otherwise the clear is ignored. Set it here so
-	 * the disable request actually takes effect.
-	 */
-	sys_set_bit(reg_base + DMA_DW_AXI_CHENREG, channel + 16);
+	dma_dw_axi_channel_write(dev, channel, CH_SUSP_SHIFT, true);
+	dma_dw_axi_channel_write(dev, channel, CH_EN_SHIFT, false);
+	dma_dw_axi_channel_write(dev, channel, CH_SUSP_SHIFT, false);
 
 	is_channel_busy = dma_dw_axi_is_chan_busy(reg_base, channel);
 
 	if (is_channel_busy) {
 		LOG_WRN("No response from handshaking interface... Aborting a channel...");
-		sys_write64(CH_ABORT(channel), reg_base + DMA_DW_AXI_CHENREG);
+		dma_dw_axi_channel_write(dev, channel, CH_ABORT_SHIFT, true);
 
 		is_channel_busy = dma_dw_axi_is_chan_busy(reg_base, channel);
 		if (is_channel_busy) {
 			LOG_ERR("Channel abort failed");
 			return -EBUSY;
 		}
-		/* Setting Globl_en bit to 0 */
-		sys_clear_bit(reg_base + DMA_DW_AXI_CHENREG, 0);
 	}
 	chan_data = &dw_dev_data->chan[channel];
 	atomic_set(&chan_data->ch_state, dma_dw_axi_get_ch_status(dev, channel));
@@ -827,8 +824,6 @@ static int dma_dw_axi_stop(const struct device *dev, uint32_t channel)
 
 static int dma_dw_axi_resume(const struct device *dev, uint32_t channel)
 {
-	uint64_t reg;
-	uintptr_t reg_base = DEVICE_MMIO_NAMED_GET(dev, dma_mmio);
 	const struct dma_dw_axi_dev_cfg *dw_dma_config = DEV_CFG(dev);
 	uint32_t ch_state;
 
@@ -844,13 +839,7 @@ static int dma_dw_axi_resume(const struct device *dev, uint32_t channel)
 		return 0;
 	}
 
-	reg = sys_read64(reg_base + DMA_DW_AXI_CHENREG);
-	/* channel susp write enable bit has to be asserted */
-	reg |= CH_RESUME_WE(channel);
-	/* channel susp bit must be cleared to resume a channel*/
-	reg &= ~CH_RESUME(channel);
-	/* resume a channel by writing 0: ch_susp and 1: ch_susp_we */
-	sys_write64(reg, reg_base + DMA_DW_AXI_CHENREG);
+	dma_dw_axi_channel_write(dev, channel, CH_SUSP_SHIFT, false);
 
 	return 0;
 }
@@ -859,7 +848,6 @@ static int dma_dw_axi_resume(const struct device *dev, uint32_t channel)
 static int dma_dw_axi_suspend(const struct device *dev, uint32_t channel)
 {
 	int ret;
-	uintptr_t reg_base = DEVICE_MMIO_NAMED_GET(dev, dma_mmio);
 	const struct dma_dw_axi_dev_cfg *dw_dma_config = DEV_CFG(dev);
 	uint32_t ch_state;
 
@@ -876,7 +864,7 @@ static int dma_dw_axi_suspend(const struct device *dev, uint32_t channel)
 	}
 
 	/* suspend dma transfer */
-	sys_write64(CH_SUSP(channel), reg_base + DMA_DW_AXI_CHENREG);
+	dma_dw_axi_channel_write(dev, channel, CH_SUSP_SHIFT, true);
 
 	ret = WAIT_FOR(dma_dw_axi_get_ch_status(dev, channel) ==
 			DMA_DW_AXI_CH_SUSPENDED, CONFIG_DMA_CHANNEL_STATUS_TIMEOUT,
@@ -942,11 +930,11 @@ static DEVICE_API(dma, dma_dw_axi_driver_api) = {
 /* enable irq lines */
 #define CONFIGURE_DMA_IRQ(idx, inst) \
 	IF_ENABLED(DT_INST_IRQ_HAS_IDX(inst, idx), ( \
-		IRQ_CONNECT(DT_INST_IRQ_BY_IDX(inst, idx, irq), \
+		IRQ_CONNECT(DT_INST_IRQN_BY_IDX(inst, idx), \
 			DT_INST_IRQ_BY_IDX(inst, idx, priority), \
 			dma_dw_axi_isr, \
 			DEVICE_DT_INST_GET(inst), 0); \
-			irq_enable(DT_INST_IRQ_BY_IDX(inst, idx, irq)); \
+			irq_enable(DT_INST_IRQN_BY_IDX(inst, idx)); \
 	))
 
 #define DW_AXI_DMA_RESET_SPEC_INIT(inst) \

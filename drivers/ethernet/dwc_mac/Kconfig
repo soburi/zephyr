@@ -48,6 +48,16 @@ config ETH_ALIF_DWC_ETHER_QOS
 	  This enables the Synopsys DesignWare MAC driver on the Alif Ensemble
 	  SoCs.
 
+config ETH_ESWIN_DWC_ETHER_QOS
+	bool "ESWIN EIC7700 DesignWare Ethernet QoS"
+	default y
+	depends on DT_HAS_ESWIN_EIC7700_QOS_ETH_ENABLED
+	depends on NET_BUF_FIXED_DATA_SIZE
+	select ETH_DWC_ETHER_QOS_CORE
+	help
+	  Enable Ethernet on EIC7700 systems where firmware configures
+	  RGMII, the transmit clock and an uncached DMA memory path.
+
 config ETH_ESP32_DWC_ETHER_1000
 	bool "Driver for DWC Ethernet MAC-based ESP32"
 	depends on !ETH_ESP32
