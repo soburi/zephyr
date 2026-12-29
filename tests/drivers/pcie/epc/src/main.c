@@ -355,6 +355,31 @@ ZTEST(pcie_epc, test_unsupported_operations)
 	zassert_equal(pcie_epc_get_msix(dev, 0U), -ENOTSUP);
 }
 
+static int controller_dma_xfer(const struct device *dev, uintptr_t mapped_addr,
+			       uintptr_t local_addr, uint32_t size, bool fromdev)
+{
+	ARG_UNUSED(dev);
+	zassert_equal(mapped_addr, 0x1000U);
+	zassert_equal(local_addr, 0x2000U);
+	zassert_equal(size, 64U);
+	return fromdev ? 0 : -EIO;
+}
+
+static DEVICE_API(pcie_epc, dma_api) = {
+	.dma_xfer = controller_dma_xfer,
+};
+
+ZTEST(pcie_epc, test_dma_xfer)
+{
+	const struct device dev = {.api = &dma_api};
+
+	zassert_equal(pcie_epc_dma_xfer(DEVICE_GET(test_epc), 0x1000U, 0x2000U, 64U, true),
+		      -ENOTSUP);
+	zassert_equal(pcie_epc_dma_xfer(&dev, 0x1000U, 0x2000U, 0U, true), -EINVAL);
+	zassert_ok(pcie_epc_dma_xfer(&dev, 0x1000U, 0x2000U, 64U, true));
+	zassert_equal(pcie_epc_dma_xfer(&dev, 0x1000U, 0x2000U, 64U, false), -EIO);
+}
+
 ZTEST(pcie_epc, test_bar_index_bounds)
 {
 	struct pcie_epc_features features = {0};

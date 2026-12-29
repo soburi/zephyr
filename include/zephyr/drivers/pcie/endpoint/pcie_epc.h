@@ -107,6 +107,9 @@ __subsystem struct pcie_epc_driver_api {
 			size_t size);
 	/** Ops to unmap CPU address and PCI address */
 	void (*unmap_addr)(const struct device *dev, uint8_t funcno, uintptr_t addr);
+	/** @driver_ops_optional @copybrief pcie_epc_dma_xfer */
+	int (*dma_xfer)(const struct device *dev, uintptr_t mapped_addr, uintptr_t local_addr,
+			uint32_t size, bool fromdev);
 	/** Set Multiple Message Capable. @p interrupts is the base-2 exponent
 	 *  of the requested vector count rounded up to a power of two (0 to 5).
 	 */
