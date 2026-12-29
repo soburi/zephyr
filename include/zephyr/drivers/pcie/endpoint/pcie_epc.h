@@ -284,7 +284,8 @@ int pcie_epc_start(const struct device *dev);
  * @param dev           The EPC device which has to interrupt the host
  * @param funcno        The physical endpoint function number in the EPC device
  * @param type          Specify the type of interrupt; legacy, MSI or MSI-X
- * @param interrupt_num The MSI or MSI-X interrupt number with range (1-N)
+ * @param interrupt_num Legacy INTx pin (0 for INTA through 3 for INTD) or
+ *                      MSI or MSI-X vector number (1 through N).
  *
  * @retval 0 Success
  * @retval -EINVAL Invalid argument

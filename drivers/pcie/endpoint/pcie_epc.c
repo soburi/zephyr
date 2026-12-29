@@ -234,8 +234,12 @@ int pcie_epc_get_msi(const struct device *dev, uint8_t funcno)
 	interrupt = pcie_epc_api(dev)->get_msi(dev, funcno);
 	k_mutex_unlock(&epc->lock);
 
+	if (interrupt > 5) {
+		return -EIO;
+	}
+
 	if (interrupt >= 0) {
-		interrupt = 1 << interrupt;
+		interrupt = 1U << interrupt;
 	}
 
 	return interrupt;
@@ -291,6 +295,10 @@ int pcie_epc_get_msix(const struct device *dev, uint8_t funcno)
 	k_mutex_lock(&epc->lock, K_FOREVER);
 	interrupt = pcie_epc_api(dev)->get_msix(dev, funcno);
 	k_mutex_unlock(&epc->lock);
+
+	if (interrupt > 2047) {
+		return -EIO;
+	}
 
 	if (interrupt >= 0) {
 		interrupt += 1;
@@ -681,7 +689,13 @@ int pcie_epc_init(const struct device *dev, struct k_heap *dmaheap)
 
 void *pcie_epc_dma_alloc(const struct device *dev, size_t size)
 {
-	struct pcie_epc_ctrl *epc = dev->data;
+	struct pcie_epc_ctrl *epc;
+
+	if (dev == NULL) {
+		return NULL;
+	}
+
+	epc = dev->data;
 
 	if (epc->dmaheap == NULL) {
 		return NULL;
@@ -692,7 +706,13 @@ void *pcie_epc_dma_alloc(const struct device *dev, size_t size)
 
 void *pcie_epc_dma_memalign(const struct device *dev, size_t alignment, size_t size)
 {
-	struct pcie_epc_ctrl *epc = dev->data;
+	struct pcie_epc_ctrl *epc;
+
+	if (dev == NULL) {
+		return NULL;
+	}
+
+	epc = dev->data;
 
 	if (epc->dmaheap == NULL) {
 		return NULL;
@@ -707,7 +727,13 @@ void *pcie_epc_dma_memalign(const struct device *dev, size_t alignment, size_t s
 
 void pcie_epc_dma_free(const struct device *dev, void *mem)
 {
-	struct pcie_epc_ctrl *epc = dev->data;
+	struct pcie_epc_ctrl *epc;
+
+	if (dev == NULL) {
+		return;
+	}
+
+	epc = dev->data;
 
 	if (epc->dmaheap == NULL) {
 		return;

@@ -138,7 +138,13 @@ int pcie_epc_mem_multi_init(const struct device *dev, struct pcie_epc_mem *mem,
 
 void pcie_epc_mem_exit(const struct device *dev)
 {
-	struct pcie_epc_ctrl *epc = dev->data;
+	struct pcie_epc_ctrl *epc;
+
+	if (dev == NULL) {
+		return;
+	}
+
+	epc = dev->data;
 
 	for (unsigned int i = 0U; i < epc->num_windows; i++) {
 		struct pcie_epc_mem *mem = &epc->mem[i];
@@ -160,7 +166,13 @@ static size_t pcie_epc_mem_page_count(size_t size, size_t page_size)
 
 void *pcie_epc_mem_alloc_addr(const struct device *dev, uintptr_t *phys, size_t size)
 {
-	struct pcie_epc_ctrl *epc = dev->data;
+	struct pcie_epc_ctrl *epc;
+
+	if (dev == NULL || phys == NULL) {
+		return NULL;
+	}
+
+	epc = dev->data;
 
 	for (unsigned int i = 0; i < epc->num_windows; i++) {
 		struct pcie_epc_mem *mem = &epc->mem[i];
@@ -185,6 +197,10 @@ void pcie_epc_mem_free_addr(const struct device *dev, uintptr_t phys_addr, size_
 	struct pcie_epc_mem *mem;
 	size_t pageno;
 	size_t pages;
+
+	if (dev == NULL) {
+		return;
+	}
 
 	mem = pcie_epc_mem_find(dev, phys_addr);
 	if (mem == NULL) {

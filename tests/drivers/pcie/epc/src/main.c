@@ -333,6 +333,11 @@ ZTEST(pcie_epc, test_unsupported_operations)
 	uint32_t msi_offset;
 
 	/* An operation the controller lacks is unsupported, a bad argument is invalid. */
+	zassert_is_null(pcie_epc_dma_alloc(NULL, 16U));
+	zassert_is_null(pcie_epc_dma_memalign(NULL, 8U, 16U));
+	pcie_epc_dma_free(NULL, NULL);
+	pcie_epc_mem_free_addr(NULL, 0x1000U, 16U);
+	pcie_epc_mem_exit(NULL);
 	zassert_equal(pcie_epc_set_bar(dev, 0U, &bar), -ENOTSUP);
 	zassert_equal(pcie_epc_set_bar(dev, 1U, &bar), -EINVAL);
 	zassert_equal(pcie_epc_set_bar(dev, 0U, NULL), -EINVAL);
@@ -445,6 +450,8 @@ ZTEST(pcie_epc, test_window_bitmap_bounds)
 	uintptr_t phys;
 
 	zassert_ok(pcie_epc_mem_multi_init(dev, &mem, 1));
+	zassert_is_null(pcie_epc_mem_alloc_addr(NULL, &phys, 16U));
+	zassert_is_null(pcie_epc_mem_alloc_addr(dev, NULL, 16U));
 	zassert_is_null(pcie_epc_mem_alloc_addr(dev, &phys, SIZE_MAX));
 	zassert_equal(pcie_epc_mem_alloc_addr(dev, &phys, 17U), backing);
 	pcie_epc_mem_free_addr(dev, phys, 17U);
@@ -594,6 +601,10 @@ ZTEST(pcie_epc, test_msi_vector_encoding)
 
 	zassert_ok(pcie_epc_init(&dev, NULL));
 	zassert_equal(pcie_epc_get_msi(&dev, 0U), -EIO);
+	data.msi = 6;
+	zassert_equal(pcie_epc_get_msi(&dev, 0U), -EIO);
+	zassert_equal(pcie_epc_get_msix(&dev, 0U), -EIO);
+	data.msix = 2048;
 	zassert_equal(pcie_epc_get_msix(&dev, 0U), -EIO);
 
 	zassert_ok(pcie_epc_set_msi(&dev, 0U, 1U));
