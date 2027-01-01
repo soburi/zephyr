@@ -16,25 +16,24 @@ LOG_MODULE_REGISTER(vhost_rng);
 /* virtio-rng has a single request queue */
 #define RNG_REQUESTQ 0
 
-#define QUEUE_SIZE_MAX DT_PROP(DT_NODELABEL(vhost_rng), queue_size_max)
-#define NUM_IOVECS     16
+#define NUM_IOVECS 16
 
-static struct vhost_iovec riovec[NUM_IOVECS];
-static struct vhost_iovec wiovec[NUM_IOVECS];
-
-static struct vringh_iov riov = {
-	.iov = riovec,
-	.max_num = NUM_IOVECS,
-};
-
-static struct vringh_iov wiov = {
-	.iov = wiovec,
-	.max_num = NUM_IOVECS,
+struct rng_state {
+	struct vringh vrh;
+	struct vhost_iovec reads[NUM_IOVECS];
+	struct vhost_iovec writes[NUM_IOVECS];
+	struct vhost_buf *descs;
+	size_t capacity;
 };
 
 static void vringh_kick_handler(struct vringh *vrh)
 {
+	struct rng_state *state = CONTAINER_OF(vrh, struct rng_state, vrh);
+	struct vringh_iov riov, wiov;
 	uint16_t head;
+
+	vringh_iov_init(&riov, state->reads, ARRAY_SIZE(state->reads));
+	vringh_iov_init(&wiov, state->writes, ARRAY_SIZE(state->writes));
 
 	LOG_DBG("%s: queue_id=%u", __func__, vrh->queue_id);
 
@@ -78,12 +77,9 @@ static void vringh_kick_handler(struct vringh *vrh)
 	}
 }
 
-void rng_queue_ready(const struct device *dev, uint16_t queue_id, void *user_data)
+static void rng_queue_ready(const struct device *dev, uint16_t queue_id, void *user_data)
 {
-	static struct vringh vrh_inst;
-	static struct vhost_buf desc_bufs[QUEUE_SIZE_MAX];
-
-	ARG_UNUSED(user_data);
+	struct rng_state *state = user_data;
 
 	LOG_DBG("%s(dev=%p, queue_id=%u)", __func__, dev, queue_id);
 
@@ -91,13 +87,48 @@ void rng_queue_ready(const struct device *dev, uint16_t queue_id, void *user_dat
 		return;
 	}
 
-	vringh_iov_init(&riov, riovec, ARRAY_SIZE(riovec));
-	vringh_iov_init(&wiov, wiovec, ARRAY_SIZE(wiovec));
-
-	int err = vringh_init_device(&vrh_inst, dev, queue_id, desc_bufs, ARRAY_SIZE(desc_bufs),
+	int err = vringh_init_device(&state->vrh, dev, queue_id, state->descs, state->capacity,
 				     vringh_kick_handler);
 
 	if (err != 0) {
 		LOG_ERR("vringh_init_device failed: %d", err);
+	}
+}
+
+static void register_backend(const struct device *dev, struct rng_state *state)
+{
+	int err;
+
+	if (!device_is_ready(dev)) {
+		LOG_ERR("VHost device %s not ready", dev->name);
+		return;
+	}
+
+	err = vhost_register_virtq_ready_cb(dev, rng_queue_ready, state);
+	if (err != 0) {
+		LOG_ERR("Failed to register ready callback for %s: %d", dev->name, err);
+		return;
+	}
+
+	LOG_INF("VHost device %s ready", dev->name);
+}
+
+#define REGISTER_BACKEND(node)                                                                     \
+	do {                                                                                       \
+		static struct vhost_buf descs[DT_PROP(node, queue_size_max)];                      \
+		static struct rng_state state = {.descs = descs, .capacity = ARRAY_SIZE(descs)};   \
+		register_backend(DEVICE_DT_GET(node), &state);                                     \
+	} while (false);
+
+void rng_register_backends(void)
+{
+	if (IS_ENABLED(CONFIG_VHOST_XEN_MMIO)) {
+		DT_FOREACH_STATUS_OKAY(xen_vhost_mmio, REGISTER_BACKEND)
+	}
+	if (IS_ENABLED(CONFIG_VHOST_XEN_PCI)) {
+		DT_FOREACH_STATUS_OKAY(xen_vhost_pci, REGISTER_BACKEND)
+	}
+	if (IS_ENABLED(CONFIG_VHOST_REMOTEPROC)) {
+		DT_FOREACH_STATUS_OKAY(zephyr_vhost_remoteproc, REGISTER_BACKEND)
 	}
 }

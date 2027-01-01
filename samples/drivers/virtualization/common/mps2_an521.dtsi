@@ -1,0 +1,28 @@
+/*
+ * SPDX-FileCopyrightText: Copyright The Zephyr Project Contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+#include <mem.h>
+
+/ {
+	chosen {
+		zephyr,ipc = &mhu0;
+	};
+
+	rsc: memory@281f8000 {
+		compatible = "zephyr,memory-region", "mmio-sram";
+		reg = <0x281f8000 DT_SIZE_K(4)>;
+		zephyr,memory-region = "VHOST_RSC";
+	};
+
+	vhost_ring: memory@281f9000 {
+		compatible = "mmio-sram";
+		reg = <0x281f9000 DT_SIZE_K(4)>;
+	};
+
+	vhost_ring2: memory@281fa000 {
+		compatible = "mmio-sram";
+		reg = <0x281fa000 DT_SIZE_K(4)>;
+	};
+};

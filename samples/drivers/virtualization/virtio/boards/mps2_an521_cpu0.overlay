@@ -1,0 +1,44 @@
+/*
+ * SPDX-FileCopyrightText: Copyright The Zephyr Project Contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+#include "../../common/mps2_an521.dtsi"
+
+/ {
+	rproc: remoteproc {
+		compatible = "zephyr,virtio-remoteproc";
+		resource-table = <&rsc>;
+		vring-region = <&vhost_ring>;
+		device-id = <4>;
+		queue-size-max = <16>;
+		ipm = <&mhu0>;
+		ipm-tx-id = <1>;
+		ipm-rx-id = <0>;
+
+		rng: rng {
+			compatible = "virtio,device4";
+		};
+	};
+
+	rproc2: remoteproc-second {
+		compatible = "zephyr,virtio-remoteproc";
+		resource-table = <&rsc>;
+		vring-region = <&vhost_ring2>;
+		vdev-index = <1>;
+		device-id = <4>;
+		queue-size-max = <8>;
+		ipm = <&mhu0>;
+		ipm-tx-id = <1>;
+		ipm-rx-id = <0>;
+
+		rng2: rng {
+			compatible = "virtio,device4";
+		};
+	};
+};
+
+/* Leave the upper 512 KiB of the first 2 MiB for CPU1 and the shared ring. */
+&ssram2_3 {
+	reg = <0x38000000 DT_SIZE_K(1536)>;
+};

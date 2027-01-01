@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: Copyright The Zephyr Project Contributors
+# SPDX-License-Identifier: Apache-2.0
+
+source "share/sysbuild/Kconfig"
+
+config VIRTIO_REMOTE_BOARD
+	string "VHost backend board"
+	default "mps2/an521/cpu1" if "$(BOARD)/$(BOARD_QUALIFIERS)" = "mps2/an521/cpu0"

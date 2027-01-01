@@ -1,0 +1,34 @@
+/*
+ * SPDX-FileCopyrightText: Copyright The Zephyr Project Contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/ {
+	rproc: remoteproc {
+		compatible = "zephyr,remoteproc";
+		ipm = <&mailbox>;
+		buffer-region = <&vhost_buffers>;
+	};
+
+	vhost_rng: vhost-rng {
+		compatible = "zephyr,vhost-remoteproc";
+		remoteproc = <&rproc>;
+		device-id = <4>;
+		queue-size-max = <16>;
+		vring-region = <&vhost_ring>;
+	};
+
+	vhost_ring: memory@10040000 {
+		compatible = "mmio-sram";
+		reg = <0x10040000 DT_SIZE_K(4)>;
+	};
+
+	vhost_buffers: memory@10042000 {
+		compatible = "mmio-sram";
+		reg = <0x10042000 DT_SIZE_K(16)>;
+	};
+};
+
+&mcusram {
+	reg = <0x10000000 DT_SIZE_K(256)>;
+};

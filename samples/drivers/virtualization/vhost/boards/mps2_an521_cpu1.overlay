@@ -1,0 +1,45 @@
+/*
+ * SPDX-FileCopyrightText: Copyright The Zephyr Project Contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+#include "../../common/mps2_an521.dtsi"
+
+&ram {
+	reg = <0x28180000 DT_SIZE_K(480)>;
+};
+
+/ {
+	chosen {
+		zephyr,ipc_rsc_table = &rsc;
+	};
+
+	rproc: remoteproc {
+		compatible = "zephyr,remoteproc";
+		ipm = <&mhu0>;
+		ipm-rx-id = <1>;
+		buffer-region = <&ssram2_3>;
+		buffer-dma-address = <0x38000000>;
+	};
+
+	vhost_rng: vhost-rng {
+		compatible = "zephyr,vhost-remoteproc";
+		remoteproc = <&rproc>;
+		device-id = <4>;
+		queue-size-max = <16>;
+		vring-region = <&vhost_ring>;
+	};
+
+	vhost_rng2: vhost-rng-second {
+		compatible = "zephyr,vhost-remoteproc";
+		remoteproc = <&rproc>;
+		vdev-index = <1>;
+		device-id = <4>;
+		queue-size-max = <8>;
+		vring-region = <&vhost_ring2>;
+	};
+};
+
+&ssram2_3 {
+	reg = <0x28000000 DT_SIZE_K(1536)>;
+};

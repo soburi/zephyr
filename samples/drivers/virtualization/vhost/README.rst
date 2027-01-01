@@ -10,13 +10,40 @@ VIRTIO backends in Zephyr. The application shows how to:
 * Initialize and configure vhost devices
 * Handle VIRTIO queue operations
 * Process guest requests using the vringh utility
-* Implement a basic VIRTIO backend for Xen virtualization
+* Implement a virtio-rng backend for Xen or Linux remoteproc
 
 The sample sets up a vhost device that can communicate with VIRTIO frontend
-drivers over virtio-mmio on Arm64 or modern virtio-pci on x86-64.
+drivers over virtio-mmio on Arm64, modern virtio-pci on x86-64 or shared
+memory on a remote processor.
 
-Requirements
-************
+Remoteproc
+**********
+
+Build the firmware for the Cortex-M4 on STM32MP157x-DK2.
+
+.. zephyr-app-commands::
+   :zephyr-app: samples/drivers/virtualization/vhost
+   :host-os: unix
+   :board: stm32mp157x_dk2/stm32mp157cxx
+   :gen-args: -DCONF_FILE=remoteproc.conf
+   :goals: build
+   :compact:
+
+Use the ELF with Linux remoteproc. The overlay reserves a 4 KiB vring region at
+0x10040000 and a 16 KiB payload region at 0x10042000. The IPCC channel number
+must match the vring notify ID. See :ref:`vhost-remoteproc` for the address mapping.
+
+Linux virtio-rng posts a buffer from its own driver state. The host must arrange
+for its DMA address to land in the shared payload region, for example through
+a platform DMA bounce buffer. Reserving the vring alone leaves that buffer
+inaccessible to the Cortex-M4. The sample is build-tested on this target.
+
+For a dual-core QEMU test, build the :zephyr:code-sample:`virtio-remoteproc` sample.
+Sysbuild starts two RNG backends on CPU1 of the MPS2 AN521. Both reference the same
+remoteproc controller and share one firmware resource table.
+
+Xen requirements
+****************
 
 This sample requires:
 
@@ -26,8 +53,8 @@ This sample requires:
 * An external XenStore server and a XenStore shared ring and event channel
   provided to the domain running the sample
 
-Building and Running
-********************
+Building and running on Xen
+***************************
 
 Build the MMIO sample with the following command.
 
@@ -57,7 +84,7 @@ When running successfully, you should see output similar to::
 
    *** Booting Zephyr OS build zephyr-v4.x.x ***
    [00:00:00.000,000] <inf> vhost: VHost device vhost-rng@2000000 ready
-   [00:00:00.000,000] <inf> vhost: VHost sample application started, waiting for guest connections...
+   [00:00:00.000,000] <inf> vhost: VHost sample application started, waiting for the VirtIO driver...
    [00:00:00.000,000] <dbg> vhost_rng: rng_queue_ready(dev=0x..., queue_id=0)
    [00:00:00.000,000] <dbg> vhost_rng: vringh_kick_handler: queue_id=0
 

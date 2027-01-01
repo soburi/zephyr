@@ -1,0 +1,21 @@
+# SPDX-FileCopyrightText: Copyright The Zephyr Project Contributors
+# SPDX-License-Identifier: Apache-2.0
+
+common:
+  sysbuild: true
+  platform_allow:
+    - mps2/an521/cpu0
+  tags:
+    - drivers
+    - openamp
+    - vhost
+    - virtio
+  harness: console
+  harness_config:
+    type: one_line
+    regex:
+      - "Zephyr remoteproc PASS: 4096 bytes per device [(]2 devices[)]"
+tests:
+  sample.drivers.virtualization.virtio.remoteproc.openamp: {}
+  sample.drivers.virtualization.virtio.remoteproc.native:
+    extra_args: vhost_remote_CONFIG_VHOST_VRINGH_OPENAMP=n
