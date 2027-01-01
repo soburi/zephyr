@@ -33,9 +33,47 @@ BUILD_ASSERT((VRING_ALIGNMENT & (VRING_ALIGNMENT - 1)) == 0,
 	     "VRING_ALIGNMENT must be a power of two");
 #endif
 
+#ifdef CONFIG_VHOST_REMOTEPROC
+#define VHOST_FOREACH(fn)      DT_FOREACH_STATUS_OKAY(zephyr_vhost_remoteproc, fn)
+#define VHOST_INDEX(node)      DT_PROP(node, vdev_index)
+#define VHOST_ENTRY(node)      UTIL_CAT(vhost_, VHOST_INDEX(node))
+#define VHOST_CONFIG_LEN(node) DT_PROP_LEN_OR(node, config_data, 0)
+#define VHOST_ENUM(node)       UTIL_CAT(RSC_TABLE_VDEV_, VHOST_INDEX(node)),
+#define VHOST_FIELD(node)                                                                          \
+	struct {                                                                                   \
+		struct fw_rsc_vdev vdev;                                                           \
+		struct fw_rsc_vdev_vring vring;                                                    \
+		uint8_t config[ROUND_UP(VHOST_CONFIG_LEN(node), 4)];                               \
+	} METAL_PACKED_END VHOST_ENTRY(node);
+#define VHOST_OFFSET(node)                                                                         \
+	[VHOST_INDEX(node)] = offsetof(struct fw_resource_table, VHOST_ENTRY(node)),
+#define VHOST_INIT(node)                                                                           \
+	.VHOST_ENTRY(node) = {                                                                     \
+		.vdev =                                                                            \
+			{                                                                          \
+				.type = RSC_VDEV,                                                  \
+				.id = DT_PROP(node, device_id),                                    \
+				.notifyid = RSC_NOTIFY_ID_ANY,                                     \
+				.dfeatures = DT_PROP(node, device_features),                       \
+				.config_len = VHOST_CONFIG_LEN(node),                              \
+				.num_of_vrings = 1U,                                               \
+			},                                                                         \
+		.vring =                                                                           \
+			{                                                                          \
+				.da = FW_RSC_U32_ADDR_ANY,                                         \
+				.align = CONFIG_OPENAMP_VRING_ALIGNMENT,                           \
+				.num = DT_PROP(node, queue_size_max),                              \
+				.notifyid = RSC_NOTIFY_ID_ANY,                                     \
+			},                                                                         \
+		.config = DT_PROP_OR(node, config_data, {}),                                       \
+	},
+#endif
+
 enum rsc_table_entries {
 #if (CONFIG_OPENAMP_RSC_TABLE_NUM_RPMSG_BUFF > 0)
 	RSC_TABLE_VDEV_ENTRY,
+#elif defined(CONFIG_VHOST_REMOTEPROC)
+	VHOST_FOREACH(VHOST_ENUM)
 #endif
 #if defined(CONFIG_RAM_CONSOLE)
 	RSC_TABLE_TRACE_ENTRY,
@@ -52,6 +90,8 @@ struct fw_resource_table {
 	struct fw_rsc_vdev vdev;
 	struct fw_rsc_vdev_vring vring0;
 	struct fw_rsc_vdev_vring vring1;
+#elif defined(CONFIG_VHOST_REMOTEPROC)
+	VHOST_FOREACH(VHOST_FIELD)
 #endif
 
 #if defined(CONFIG_RAM_CONSOLE)
@@ -62,12 +102,14 @@ struct fw_resource_table {
 
 #if (CONFIG_OPENAMP_RSC_TABLE_NUM_RPMSG_BUFF > 0)
 	#define VDEV_OFFSET	offsetof(struct fw_resource_table, vdev),
+#elif defined(CONFIG_VHOST_REMOTEPROC)
+	#define VDEV_OFFSET VHOST_FOREACH(VHOST_OFFSET)
 #else
 	#define VDEV_OFFSET
 #endif
 
 #if defined(CONFIG_RAM_CONSOLE)
-	#define CM_TRACE_OFFSET	offsetof(struct fw_resource_table, cm_trace),
+#define CM_TRACE_OFFSET [RSC_TABLE_TRACE_ENTRY] = offsetof(struct fw_resource_table, cm_trace),
 #else
 	#define CM_TRACE_OFFSET
 #endif
@@ -81,6 +123,8 @@ struct fw_resource_table {
 #if (CONFIG_OPENAMP_RSC_TABLE_NUM_RPMSG_BUFF > 0)
 	#define VDEV_ENTRY							\
 		VDEV_ENTRY_HELPER(CONFIG_OPENAMP_RSC_TABLE_NUM_RPMSG_BUFF)
+#elif defined(CONFIG_VHOST_REMOTEPROC)
+	#define VDEV_ENTRY VHOST_FOREACH(VHOST_INIT)
 #else
 	#define VDEV_ENTRY
 #endif

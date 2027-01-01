@@ -16,8 +16,8 @@ Concepts
 
 Virtio defines various components used during communication and initialization. It specifies both the
 host (named "device" in the specification) and guest (named "driver" in the specification) sides.
-Currently Zephyr can only work as a guest. On top of the facilities exposed by the Virtio driver,
-a driver for a specific device (e.g. network card) can be implemented.
+Zephyr provides the Virtio driver API for the guest side and :ref:`vhost` for the device side.
+Device-specific drivers (e.g. for network cards) use the Virtio driver API.
 
 A high-level overview of a system with a Virtio device is shown below.
 
@@ -155,8 +155,26 @@ will be invoked once the device returns the given descriptor chain. After that, 
 
 Guest-side Virtio drivers
 *************************
-Currently Zephyr provides drivers for Virtio over PCI and Virtio over MMIO and drivers for three devices using virtio - virtiofs, used
-to access the filesystem of the host, virtio-entropy, used as an entropy source, and virtio-blk, used to access a block device.
+
+Zephyr supports PCI, MMIO and remoteproc transports.
+
+.. _virtio-remoteproc-transport:
+
+Remoteproc
+==========
+
+With :kconfig:option:`CONFIG_VIRTIO_REMOTEPROC`, a :dtcompatible:`zephyr,virtio-remoteproc`
+node connects a VirtIO driver to a preloaded firmware image. Each node selects one device
+with a single split queue. Set ``vdev-index`` to the zero-based position among ``RSC_VDEV``
+entries, excluding other resources such as trace buffers. The device ID must match the
+selected entry. Multiple devices can share the same resource table and IPM. Notifications
+are delivered to all queues matching the IPM and receive ID. The transport publishes the ring
+address and the receive IPM ID in the table. It sends kicks using the transmit IPM ID.
+
+Both processors need coherent access to the table, ring and payloads. The ring address
+must be valid on both processors. The backend must be able to translate the frontend's
+payload addresses. Firmware loading and processor startup are platform responsibilities.
+See the :zephyr:code-sample:`virtio-remoteproc` sample for a dual-core QEMU setup.
 
 Virtiofs
 =========

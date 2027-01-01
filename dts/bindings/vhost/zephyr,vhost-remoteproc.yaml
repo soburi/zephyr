@@ -1,0 +1,46 @@
+# SPDX-FileCopyrightText: Copyright The Zephyr Project Contributors
+# SPDX-License-Identifier: Apache-2.0
+
+description: VirtIO device backend for a Linux remoteproc host with one split virtqueue
+
+compatible: "zephyr,vhost-remoteproc"
+
+include: vhost-common.yaml
+
+properties:
+  remoteproc:
+    type: phandle
+    required: true
+    description: Controller providing the shared IPM and payload memory.
+
+  vdev-index:
+    type: int
+    default: 0
+    description: |
+      Zero-based index among the VDEV entries in the resource table.
+      The default selects the first device in a single-device firmware.
+
+  num-queues:
+    default: 1
+    const: 1
+
+  vring-region:
+    type: phandle
+    required: true
+    description: |
+      Coherent or uncached memory containing the vring. The reg address
+      is the local CPU address.
+
+  vring-device-address:
+    type: int
+    description: |
+      Device address of the start of vring-region in the resource table.
+      Defaults to the local address.
+
+  device-features:
+    type: int
+    default: 0
+    description: |
+      Device-specific feature bits (0 through 23) offered to the host.
+      The default advertises only the baseline device behavior so the
+      backend opts in to each optional feature it implements.

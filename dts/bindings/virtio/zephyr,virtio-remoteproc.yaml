@@ -1,0 +1,54 @@
+# SPDX-FileCopyrightText: Copyright The Zephyr Project Contributors
+# SPDX-License-Identifier: Apache-2.0
+
+description: |
+  VirtIO driver transport for a preloaded remote processor with
+  one split queue per device. Both processors must see the
+  vring at the same address and have coherent access to shared memory.
+
+compatible: "zephyr,virtio-remoteproc"
+
+include: base.yaml
+
+properties:
+  vdev-index:
+    type: int
+    default: 0
+    description: |
+      Zero-based index among the VDEV entries in the resource table.
+      The default selects the first device in a single-device firmware.
+
+  resource-table:
+    type: phandle
+    required: true
+    description: Writable memory containing the firmware resource table.
+
+  vring-region:
+    type: phandle
+    required: true
+    description: Reserved memory for the split virtqueue.
+
+  device-id:
+    type: int
+    required: true
+    description: Expected VirtIO device ID in the firmware resource table.
+
+  queue-size-max:
+    type: int
+    required: true
+    description: Maximum number of descriptors for which to reserve local storage.
+
+  ipm:
+    type: phandle
+    required: true
+    description: IPM device for queue notifications.
+
+  ipm-tx-id:
+    type: int
+    required: true
+    description: IPM ID used to kick the remote processor.
+
+  ipm-rx-id:
+    type: int
+    required: true
+    description: IPM ID published as the vring notification ID.

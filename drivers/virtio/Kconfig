@@ -27,4 +27,20 @@ config VIRTIO_MMIO
 	help
 	  Enable options for VIRTIO over MMIO
 
+config VIRTIO_REMOTEPROC
+	bool "Support for VIRTIO over remoteproc"
+	default y
+	depends on DT_HAS_ZEPHYR_VIRTIO_REMOTEPROC_ENABLED
+	depends on OPENAMP && IPM
+	help
+	  Attach to a preloaded remote processor resource table and use
+	  shared memory and IPM notifications for a single split queue.
+
+config VIRTIO_REMOTEPROC_INIT_PRIORITY
+	int "VirtIO remoteproc initialization priority"
+	depends on VIRTIO_REMOTEPROC
+	default 51
+	help
+	  Initialize after the IPM provider and before the VirtIO device driver.
+
 endif # VIRTIO

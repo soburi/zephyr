@@ -1,0 +1,36 @@
+# SPDX-FileCopyrightText: Copyright The Zephyr Project Contributors
+# SPDX-License-Identifier: Apache-2.0
+
+description: Shared remote processor resources for VHost devices in one firmware
+
+compatible: "zephyr,remoteproc"
+
+include: base.yaml
+
+properties:
+  ipm:
+    type: phandle
+    required: true
+    description: |
+      Shared IPM doorbell controller. The message ID is the notify ID
+      assigned by remoteproc to the vring. Messages have no payload.
+
+  ipm-rx-id:
+    type: int
+    description: |
+      Incoming IPM callback ID for controllers that report a destination CPU
+      instead of the vring notify ID. All active queues share this interrupt.
+      Defaults to the vring notify ID.
+
+  buffer-region:
+    type: phandle
+    required: true
+    description: |
+      Coherent or uncached memory for descriptor payloads, disjoint from
+      vring-region. The reg address is the local CPU address.
+
+  buffer-dma-address:
+    type: int
+    description: |
+      Address of the start of buffer-region in VirtIO descriptors.
+      Defaults to the local address.

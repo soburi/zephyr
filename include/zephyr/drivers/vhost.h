@@ -15,9 +15,8 @@
 /**
  * @brief VHost API
  *
- * The VHost provides functions for VIRTIO device backends in
- * a hypervisor environment.
- * VHost backends handle guest VIRTIO requests and respond to them.
+ * VHost backends serve VIRTIO drivers in a virtual machine or on
+ * another processor.
  *
  * @defgroup vhost_apis VHost Controller APIs
  * @ingroup io_interfaces

@@ -13,6 +13,8 @@
 #include <string.h>
 #include <inttypes.h>
 
+#include "vringh_openamp.h"
+
 LOG_MODULE_REGISTER(vhost_vringh, CONFIG_VHOST_LOG_LEVEL);
 
 static void vringh_kick_callback(const struct device *dev, uint16_t queue_id, void *ptr)
@@ -99,6 +101,14 @@ int vringh_init_device(struct vringh *vrh, const struct device *dev, uint16_t qu
 	vrh->desc_bufs_count = desc_bufs_count;
 	vrh->kick = kick_callback;
 
+	if (IS_ENABLED(CONFIG_VHOST_VRINGH_OPENAMP)) {
+		ret = vringh_openamp_init(vrh);
+		if (ret != 0) {
+			memset(vrh, 0, sizeof(*vrh));
+			return ret;
+		}
+	}
+
 	ret = vhost_register_virtq_notify_cb(dev, queue_id, vringh_kick_callback, (void *)vrh);
 	if (ret < 0) {
 		LOG_ERR("vhost_register_virtq_notify_cb failed: %d", ret);
@@ -119,7 +129,7 @@ int vringh_getdesc(struct vringh *vrh, struct vringh_iov *riov, struct vringh_io
 	size_t chain_len = 0;
 	size_t count = 0;
 	bool seen_write = false;
-	uint16_t avail_idx;
+	bool ready;
 	uint16_t head;
 	uint16_t idx;
 	uint16_t flags;
@@ -135,6 +145,7 @@ int vringh_getdesc(struct vringh *vrh, struct vringh_iov *riov, struct vringh_io
 	}
 
 	vr = &vrh->vring;
+	ready = vhost_queue_ready(vrh->dev, vrh->queue_id);
 
 	key = k_spin_lock(&vrh->lock);
 	if (vrh->failed) {
@@ -142,14 +153,31 @@ int vringh_getdesc(struct vringh *vrh, struct vringh_iov *riov, struct vringh_io
 		return -EIO;
 	}
 
-	avail_idx = sys_le16_to_cpu(vr->avail->idx);
-	if (vrh->last_avail_idx == avail_idx) {
+	if (!ready) {
 		k_spin_unlock(&vrh->lock, key);
-		return 0;
+		return -ENODEV;
 	}
 
-	barrier_dmem_fence_full();
-	head = sys_le16_to_cpu(vr->avail->ring[vrh->last_avail_idx % vr->num]);
+	/* Only the device advances used.idx. A changed index invalidates this queue. */
+	if (sys_le16_to_cpu(vr->used->idx) != vrh->last_used_idx) {
+		k_spin_unlock(&vrh->lock, key);
+		ret = -EIO;
+		goto fail_device;
+	}
+
+	if (VRINGH_OPENAMP(vrh) != NULL) {
+		if (!vringh_openamp_get_head(VRINGH_OPENAMP(vrh), &head)) {
+			k_spin_unlock(&vrh->lock, key);
+			return 0;
+		}
+	} else {
+		if (vrh->last_avail_idx == sys_le16_to_cpu(vr->avail->idx)) {
+			k_spin_unlock(&vrh->lock, key);
+			return 0;
+		}
+		barrier_dmem_fence_full();
+		head = sys_le16_to_cpu(vr->avail->ring[vrh->last_avail_idx % vr->num]);
+	}
 	k_spin_unlock(&vrh->lock, key);
 
 	if (head >= vr->num) {
@@ -237,7 +265,11 @@ int vringh_getdesc(struct vringh *vrh, struct vringh_iov *riov, struct vringh_io
 	*head_out = head;
 
 	key = k_spin_lock(&vrh->lock);
-	vrh->last_avail_idx++;
+	if (VRINGH_OPENAMP(vrh) != NULL) {
+		vringh_openamp_commit(VRINGH_OPENAMP(vrh));
+	} else {
+		vrh->last_avail_idx++;
+	}
 	k_spin_unlock(&vrh->lock, key);
 
 	return 1;
@@ -253,7 +285,6 @@ fail_device:
 int vringh_complete(struct vringh *vrh, uint16_t head, uint32_t total_len)
 {
 	struct vhost_vring *vr;
-	struct virtq_used_elem *ue;
 	k_spinlock_key_t key;
 	int rc;
 
@@ -278,15 +309,33 @@ int vringh_complete(struct vringh *vrh, uint16_t head, uint32_t total_len)
 		return rc;
 	}
 
+	if (!vhost_queue_ready(vrh->dev, vrh->queue_id)) {
+		return -ENODEV;
+	}
 	key = k_spin_lock(&vrh->lock);
+	if (sys_le16_to_cpu(vr->used->idx) != vrh->last_used_idx) {
+		k_spin_unlock(&vrh->lock, key);
+		vringh_fail_device(vrh);
+		return -EIO;
+	}
 
-	ue = &vr->used->ring[vrh->last_used_idx % vr->num];
-	ue->id = sys_cpu_to_le32((uint32_t)head);
-	ue->len = sys_cpu_to_le32(total_len);
+	if (VRINGH_OPENAMP(vrh) != NULL) {
+		rc = vringh_openamp_complete(VRINGH_OPENAMP(vrh), head, total_len);
+		if (rc != 0) {
+			k_spin_unlock(&vrh->lock, key);
+			vringh_fail_device(vrh);
+			return rc;
+		}
+		vrh->last_used_idx++;
+	} else {
+		struct virtq_used_elem *ue = &vr->used->ring[vrh->last_used_idx % vr->num];
 
-	barrier_dmem_fence_full();
-	vrh->last_used_idx++;
-	vr->used->idx = sys_cpu_to_le16(vrh->last_used_idx);
+		ue->id = sys_cpu_to_le32((uint32_t)head);
+		ue->len = sys_cpu_to_le32(total_len);
+		barrier_dmem_fence_full();
+		vrh->last_used_idx++;
+		vr->used->idx = sys_cpu_to_le16(vrh->last_used_idx);
+	}
 	vrh->completed++;
 
 	k_spin_unlock(&vrh->lock, key);
@@ -330,6 +379,8 @@ int vringh_need_notify(struct vringh *vrh)
 
 void vringh_notify(struct vringh *vrh)
 {
+	bool notify;
+
 	if ((vrh == NULL) || (vrh->dev == NULL) || (vrh->vring.avail == NULL)) {
 		return;
 	}
@@ -337,9 +388,20 @@ void vringh_notify(struct vringh *vrh)
 	barrier_dmem_fence_full();
 
 	k_spinlock_key_t key = k_spin_lock(&vrh->lock);
-	const uint16_t flags = sys_le16_to_cpu(vrh->vring.avail->flags);
 
-	if (vrh->failed || (vrh->completed == 0U) || (flags & VIRTQ_AVAIL_F_NO_INTERRUPT)) {
+	if (vrh->failed || (vrh->completed == 0U)) {
+		k_spin_unlock(&vrh->lock, key);
+		return;
+	}
+
+	if (VRINGH_OPENAMP(vrh) != NULL) {
+		notify = vringh_openamp_kick(VRINGH_OPENAMP(vrh));
+	} else {
+		const uint16_t flags = sys_le16_to_cpu(vrh->vring.avail->flags);
+
+		notify = (flags & VIRTQ_AVAIL_F_NO_INTERRUPT) == 0U;
+	}
+	if (!notify) {
 		k_spin_unlock(&vrh->lock, key);
 		return;
 	}

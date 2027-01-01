@@ -5,11 +5,31 @@ menuconfig VHOST
 	bool "VHost (VIRTIO backend) controller drivers"
 	help
 	  Enable VHost controller drivers. A VHost controller provides the
-	  hypervisor-specific transport for implementing VIRTIO device
-	  backends that serve VIRTIO drivers running in guest virtual
-	  machines.
+	  transport for implementing VIRTIO device backends that serve
+	  drivers in a virtual machine or on another processor.
 
 if VHOST
+
+config VHOST_REMOTEPROC
+	bool "Remoteproc VIRTIO backend controller"
+	default y
+	depends on DT_HAS_ZEPHYR_VHOST_REMOTEPROC_ENABLED
+	depends on IPM && MULTITHREADING && !BIG_ENDIAN && !MMU
+	depends on OPENAMP_SLAVE && OPENAMP_RSC_TABLE
+	depends on !OPENAMP_VENDOR_RSC_TABLE && !OPENAMP_COPY_RSC_TABLE
+	depends on OPENAMP_RSC_TABLE_NUM_RPMSG_BUFF = 0
+	help
+	  Publish a VIRTIO device in the firmware resource table and serve its
+	  split virtqueue over coherent shared memory and IPM doorbells.
+
+config VHOST_VRINGH_OPENAMP
+	bool "OpenAMP virtqueue adapter for vringh"
+	default y
+	depends on VHOST_REMOTEPROC
+	help
+	  Use the OpenAMP virtqueue on the remoteproc controller to consume
+	  available entries and publish completions through the vringh API.
+	  Disable to use the native split ring handler on the same controller.
 
 if XEN_DOM0 && XEN_GRANT_TABLE && !XEN_STORE_SRV
 

@@ -16,7 +16,7 @@ extern "C" {
 #endif
 
 #define IPM_MHU_MAX_DATA_SIZE		1
-#define IPM_MHU_MAX_ID_VAL		0
+#define IPM_MHU_MAX_ID_VAL		IPM_MHU_CPU1
 #define SSE_200_CPU_ID_UNIT_OFFSET	((0x1F000UL))
 #define SSE_200_DEVICE_BASE_REG_MSK	(0xF0000000UL)
 

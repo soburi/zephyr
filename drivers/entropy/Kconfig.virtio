@@ -9,3 +9,11 @@ config ENTROPY_VIRTIO
 	default y
 	help
 	  Enable driver for the VIRTIO Entropy device.
+
+config ENTROPY_VIRTIO_INIT_PRIORITY
+	int "VirtIO entropy initialization priority" if VIRTIO_REMOTEPROC
+	depends on ENTROPY_VIRTIO
+	default 52 if VIRTIO_REMOTEPROC
+	default ENTROPY_INIT_PRIORITY
+	help
+	  Initialize the entropy driver after its VirtIO transport.

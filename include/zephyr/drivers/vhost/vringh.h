@@ -43,6 +43,9 @@ struct vringh {
 	struct vhost_buf *desc_bufs; /**< Descriptor scratch storage */
 	size_t desc_bufs_count;      /**< Number of entries in desc_bufs */
 	struct k_spinlock lock;      /**< Spinlock for vring state updates */
+#ifdef CONFIG_VHOST_VRINGH_OPENAMP
+	struct vringh_openamp *openamp; /**< Optional OpenAMP queue state */
+#endif
 
 	/**
 	 * @brief Optional queue kick callback

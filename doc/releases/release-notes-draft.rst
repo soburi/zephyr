@@ -536,8 +536,12 @@ Libraries / Subsystems
 
 * Virtualization
 
-  * Added the :ref:`VHost <vhost>` subsystem for implementing VIRTIO device backends, with a
-    Xen MMIO controller (:dtcompatible:`xen,vhost-mmio`).
+  * Added a :ref:`VirtIO remoteproc transport <virtio-remoteproc-transport>` for accessing
+    multiple devices on a preloaded remote processor through shared memory and IPM notifications.
+
+  * Added the :ref:`VHost <vhost>` subsystem for implementing VIRTIO device backends.
+    A backend can serve a Xen guest or expose a shared-memory device to Linux through
+    :ref:`remoteproc <vhost-remoteproc>`.
 
 * zbus
 

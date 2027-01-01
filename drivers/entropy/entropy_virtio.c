@@ -118,6 +118,6 @@ static int entropy_virtio_init(const struct device *dev)
 	};                                                                                         \
 	DEVICE_DT_INST_DEFINE(n, entropy_virtio_init, NULL, &entropy_virtio_data_##n,              \
 			      &entropy_virtio_config_##n, POST_KERNEL,                             \
-			      CONFIG_ENTROPY_INIT_PRIORITY, &entropy_virtio_api);
+			      CONFIG_ENTROPY_VIRTIO_INIT_PRIORITY, &entropy_virtio_api);
 
 DT_INST_FOREACH_STATUS_OKAY(ENTROPY_VIRTIO_INST);
