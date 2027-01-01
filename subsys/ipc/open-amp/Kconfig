@@ -70,6 +70,18 @@ config OPENAMP_COPY_RSC_TABLE
 	  This is not needed if the remote loads this firmware and has control
 	  over the placement of the .resource_table section such as remoteproc.
 
+DT_CHOSEN_IPC_RSC_TABLE := zephyr,ipc_rsc_table
+DT_COMPAT_RSC_MEMORY := zephyr,memory-region
+
+config OPENAMP_LINK_RSC_TABLE
+	bool "Link the resource table into shared memory"
+	depends on !OPENAMP_COPY_RSC_TABLE && !CMAKE_LINKER_GENERATOR
+	depends on $(dt_chosen_has_compat,$(DT_CHOSEN_IPC_RSC_TABLE),$(DT_COMPAT_RSC_MEMORY))
+	help
+	  Place .resource_table at the start of the memory region selected
+	  by zephyr,ipc_rsc_table. Use this when the host accesses the table
+	  at a fixed address and the SoC linker script does not place it.
+
 config OPENAMP_VENDOR_ADDR_TRANSLATION
 	bool "Address translation support for OpenAMP"
 	help

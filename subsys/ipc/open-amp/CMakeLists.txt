@@ -12,6 +12,7 @@ endif()
 
 if(CONFIG_OPENAMP_RSC_TABLE)
   zephyr_include_directories(.)
+  zephyr_linker_sources_ifdef(CONFIG_OPENAMP_LINK_RSC_TABLE SECTIONS resource_table.ld)
   # include generic address translation ops
   zephyr_sources(addr_translation.c)
   # include vendor-specific resource table files
