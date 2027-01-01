@@ -1,0 +1,57 @@
+/*
+ * SPDX-FileCopyrightText: Copyright The Zephyr Project Contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+#include <mem.h>
+
+&sram0 {
+	reg = <0x20000000 DT_SIZE_K(52)>;
+};
+
+/ {
+	test_ipm: ipm {
+	};
+
+	ring_mem: memory@2000e000 {
+		compatible = "mmio-sram";
+		reg = <0x2000e000 DT_SIZE_K(4)>;
+	};
+
+	buf_mem: memory@2000f000 {
+		compatible = "mmio-sram";
+		reg = <0x2000f000 DT_SIZE_K(4)>;
+	};
+
+	rproc: remoteproc {
+		compatible = "zephyr,remoteproc";
+		ipm = <&test_ipm>;
+		buffer-region = <&buf_mem>;
+		buffer-dma-address = <0x8000>;
+	};
+
+	second_ring: memory@2000d000 {
+		compatible = "mmio-sram";
+		reg = <0x2000d000 DT_SIZE_K(4)>;
+	};
+
+	second: vhost-second {
+		compatible = "zephyr,vhost-remoteproc";
+		remoteproc = <&rproc>;
+		device-id = <4>;
+		vdev-index = <1>;
+		queue-size-max = <4>;
+		vring-region = <&second_ring>;
+	};
+
+	first: vhost {
+		compatible = "zephyr,vhost-remoteproc";
+		remoteproc = <&rproc>;
+		device-id = <4>;
+		device-features = <3>;
+		config-data = [ab cd];
+		queue-size-max = <8>;
+		vring-region = <&ring_mem>;
+		vring-device-address = <0x4000>;
+	};
+};

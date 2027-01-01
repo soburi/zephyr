@@ -253,6 +253,22 @@ ZTEST(vringh, test_chain_read_write_split)
 	zassert_ok(vringh_complete(&vrh, head, 24));
 }
 
+ZTEST(vringh, test_reinitialized_used_ring_fails_device)
+{
+	uint16_t head;
+
+	set_desc(0, data_bufs[0], 8U, VIRTQ_DESC_F_WRITE, 0U);
+	push_avail(0U);
+	zassert_equal(vringh_getdesc(&vrh, &riov, &wiov, &head), 1);
+	zassert_ok(vringh_complete(&vrh, head, 8U));
+
+	MOCK_USED->idx = 0U;
+	push_avail(0U);
+	zassert_equal(vringh_getdesc(&vrh, &riov, &wiov, &head), -EIO);
+	zassert_equal(ctrl.prepare_calls, 1U);
+	zassert_not_equal(ctrl.status & BIT(DEVICE_STATUS_NEEDS_RESET), 0U);
+}
+
 ZTEST(vringh, test_invalid_next_fails_device)
 {
 	uint16_t head;

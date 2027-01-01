@@ -1,0 +1,17 @@
+# SPDX-FileCopyrightText: Copyright The Zephyr Project Contributors
+# SPDX-License-Identifier: Apache-2.0
+
+common:
+  platform_allow:
+    - qemu_cortex_m3
+  tags:
+    - drivers
+    - vhost
+    - openamp
+tests:
+  drivers.vhost.remoteproc.openamp:
+    extra_configs:
+      - CONFIG_VHOST_VRINGH_OPENAMP=y
+  drivers.vhost.remoteproc.native:
+    extra_configs:
+      - CONFIG_VHOST_VRINGH_OPENAMP=n
