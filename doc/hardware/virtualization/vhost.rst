@@ -71,8 +71,9 @@ Virtio Over Messages
 
 The message layer handles device identification, feature negotiation, status transitions
 and setup of one split virtqueue. It validates ``EVENT_AVAIL`` before delivering a kick
-and generates ``EVENT_USED`` on notification. The wire definitions in
-:zephyr_file:`drivers/vhost/virtio_msg.h` are shared with the Linux sample driver.
+and generates ``EVENT_USED`` on notification. Zephyr defines the wire format in
+:zephyr_file:`drivers/vhost/virtio_msg.h`. The Linux sample driver maintains
+its own definitions in :zephyr_file:`samples/subsys/usb/virtio_msg/linux/virtio_msg.h`.
 
 A transport selects :kconfig:option:`CONFIG_VHOST_MSG` and supplies the device IDs,
 queue size and callbacks in :zephyr_file:`drivers/vhost/vhost_msg.h`. It provides the

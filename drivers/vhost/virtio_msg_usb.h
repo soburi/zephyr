@@ -1,6 +1,6 @@
 /*
  * SPDX-FileCopyrightText: Copyright The Zephyr Project Contributors
- * SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-only
+ * SPDX-License-Identifier: Apache-2.0
  */
 
 #ifndef VIRTIO_MSG_USB_WIRE_H_

@@ -1,16 +1,12 @@
 /*
  * SPDX-FileCopyrightText: Copyright The Zephyr Project Contributors
- * SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-only
+ * SPDX-License-Identifier: Apache-2.0
  */
 
 #ifndef VIRTIO_MSG_WIRE_H_
 #define VIRTIO_MSG_WIRE_H_
 
-#ifdef __KERNEL__
-#include <linux/types.h>
-#else
 #include <stdint.h>
-#endif
 
 /* Virtio Over Messages revision 1. All multibyte fields are little endian. */
 #define VIRTIO_MSG_GET_INFO     0x02U

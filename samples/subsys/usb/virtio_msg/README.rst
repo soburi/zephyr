@@ -49,8 +49,10 @@ From the Zephyr repository root, build and flash the board through its debugger.
    west build -b nrf52840dk/nrf52840 -d build/vmu samples/subsys/usb/virtio_msg
    west flash -d build/vmu
 
-On the Linux test host, build and load the transport from the same Zephyr checkout.
-The module Makefile locates the shared header relative to its source directory.
+On the Linux test host, build and load the transport. The ``linux/`` directory
+contains the module and its own protocol headers. You can copy this directory
+to the host independently of the Zephyr tree. Use the same protocol revision
+on both sides.
 
 .. code-block:: console
 

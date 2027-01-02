@@ -14,6 +14,12 @@
 
 #define VMU_TIMEOUT_MS 3000U
 
+static_assert(sizeof(struct virtio_msg_control) == 52);
+static_assert(sizeof(struct virtio_msg_avail) == 16);
+static_assert(sizeof(struct virtio_msg_used) == 12);
+static_assert(sizeof(struct vmu_avail) == 84);
+static_assert(sizeof(struct vmu_used) == 148);
+
 struct vmu {
 	struct virtio_device vdev;
 	struct usb_interface *intf;
