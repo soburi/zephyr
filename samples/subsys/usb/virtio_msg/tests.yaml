@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: Copyright The Zephyr Project Contributors
+# SPDX-License-Identifier: Apache-2.0
+
+sample:
+  name: Virtio messages over USB
+tests:
+  sample.usbd.virtio_msg:
+    tags:
+      - usb
+      - virtio
+    depends_on: usbd
+    platform_allow: nrf52840dk/nrf52840
+    build_only: true

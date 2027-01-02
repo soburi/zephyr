@@ -22,6 +22,16 @@ config VHOST_REMOTEPROC
 	  Publish a VIRTIO device in the firmware resource table and serve its
 	  split virtqueue over coherent shared memory and IPM doorbells.
 
+config VHOST_USB
+	bool "USB VIRTIO message backend controller"
+	default y
+	depends on DT_HAS_ZEPHYR_VHOST_USB_ENABLED
+	depends on USB_DEVICE_STACK_NEXT && USBD_MAX_SPEED_FULL
+	help
+	  Expose a VHost controller as a vendor-specific USB interface.
+	  Transfer Virtio control messages over endpoint zero and mirror
+	  one split queue of device-writable buffers over bulk endpoints.
+
 config VHOST_VRINGH_OPENAMP
 	bool "OpenAMP virtqueue adapter for vringh"
 	default y

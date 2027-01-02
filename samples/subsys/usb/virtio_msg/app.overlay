@@ -1,0 +1,13 @@
+/*
+ * SPDX-FileCopyrightText: Copyright The Zephyr Project Contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/ {
+	vhost_rng: vhost-rng {
+		compatible = "zephyr,vhost-usb";
+		device-id = <4>;
+		vendor-id = <0x2fe3>;
+		queue-size-max = <8>;
+	};
+};

@@ -541,7 +541,8 @@ Libraries / Subsystems
 
   * Added the :ref:`VHost <vhost>` subsystem for implementing VIRTIO device backends.
     A backend can serve a Xen guest or expose a shared-memory device to Linux through
-    :ref:`remoteproc <vhost-remoteproc>`.
+    :ref:`remoteproc <vhost-remoteproc>`. An experimental :ref:`USB transport <vhost-usb>`
+    lets a backend supply entropy to a Linux host without shared memory.
 
 * zbus
 

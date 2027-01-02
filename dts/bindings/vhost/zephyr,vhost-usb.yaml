@@ -1,0 +1,23 @@
+# SPDX-FileCopyrightText: Copyright The Zephyr Project Contributors
+# SPDX-License-Identifier: Apache-2.0
+
+description: Virtio message backend with a single mirrored split queue over USB
+
+compatible: "zephyr,vhost-usb"
+
+include:
+  - name: vhost-common.yaml
+    property-blocklist:
+      - config-data
+
+properties:
+  vendor-id:
+    type: int
+    required: true
+    description: Virtio vendor ID reported in the device information message.
+
+  num-queues:
+    const: 1
+
+  queue-size-max:
+    const: 8

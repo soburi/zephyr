@@ -1,0 +1,25 @@
+/*
+ * SPDX-FileCopyrightText: Copyright The Zephyr Project Contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/delete-node/ &zephyr_udc0;
+
+/ {
+	zephyr_uhc0: usb-host {
+		compatible = "zephyr,uhc-virtual";
+
+		zephyr_udc0: usb-device {
+			compatible = "zephyr,udc-virtual";
+			num-bidir-endpoints = <2>;
+			maximum-speed = "full-speed";
+		};
+	};
+
+	vhost_test: vhost-test {
+		compatible = "zephyr,vhost-usb";
+		device-id = <4>;
+		vendor-id = <0x2fe3>;
+		queue-size-max = <8>;
+	};
+};

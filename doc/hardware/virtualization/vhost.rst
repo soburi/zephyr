@@ -10,9 +10,9 @@ VHost is the device-side counterpart of :ref:`VIRTIO <virtio>`: it lets a Zephyr
 as a VIRTIO device serving a driver in a guest virtual machine or on another processor.
 
 A **VHost controller** handles transport-specific operations through the API declared in
-:zephyr_file:`include/zephyr/drivers/vhost.h`. Controllers support Xen MMIO, Xen PCI and Linux
-remoteproc. A **backend** implements the device
-logic on top of it, optionally using the vringh helper declared in
+:zephyr_file:`include/zephyr/drivers/vhost.h`. Controllers support Xen MMIO, Xen PCI, Linux
+remoteproc and USB. A **backend** implements the device logic on top of the controller,
+optionally using the vringh helper declared in
 :zephyr_file:`include/zephyr/drivers/vhost/vringh.h` to process split virtqueues.
 
 Only split virtqueues are supported; packed virtqueues, indirect descriptors and
@@ -63,6 +63,30 @@ the remoteproc queue. The adapter handles available entries, used entries and no
 suppression. Both implementations share vringh descriptor validation and controller
 buffer mapping. Disable the option to use the native split ring implementation.
 The :zephyr:code-sample:`vhost` sample uses the same RNG backend with either implementation.
+
+.. _vhost-usb:
+
+USB
+***
+
+The experimental USB controller mirrors a split virtqueue between a full-speed USB
+device and a host without shared memory. The :zephyr:code-sample:`virtio-msg-usb`
+sample includes a Linux transport for the VIRTIO entropy device.
+
+Enable :kconfig:option:`CONFIG_VHOST`, :kconfig:option:`CONFIG_USB_DEVICE_STACK_NEXT`
+and :kconfig:option:`CONFIG_USBD_MAX_SPEED_FULL`. Define one :dtcompatible:`zephyr,vhost-usb`
+node with the Virtio device and vendor IDs and set ``queue-size-max`` to eight.
+:kconfig:option:`CONFIG_VHOST_USB` provides the ``virtio_msg`` USB class. Register the
+class in the full-speed configuration and call :c:func:`vhost_register_virtq_ready_cb`
+before enabling USB.
+
+When the host sets ``DRIVER_OK``, initialize the queue with :c:func:`vringh_init_device`.
+Each kick delivers one chain of device-writable buffers totaling at most 128 bytes.
+The buffers refer to the outgoing USB record and are valid only during the kick.
+Call :c:func:`vringh_complete` and :c:func:`vringh_notify` before returning from the
+callback. A missing completion or notification sets ``DEVICE_NEEDS_RESET``.
+A host reset or USB disconnect clears the queue and its kick callback. The controller
+keeps the backend's queue-ready callback for the next negotiation.
 
 API Reference
 *************

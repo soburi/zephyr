@@ -109,7 +109,9 @@ static int vrt_handle_out(const struct device *dev,
 	}
 
 	min_len = MIN(pkt->length, net_buf_tailroom(buf));
-	net_buf_add_mem(buf, pkt->data, min_len);
+	if (min_len > 0U) {
+		net_buf_add_mem(buf, pkt->data, min_len);
+	}
 
 	LOG_DBG("Handle data OUT, %zu | %zu", pkt->length, net_buf_tailroom(buf));
 
@@ -149,8 +151,10 @@ static int vrt_handle_in(const struct device *dev,
 	LOG_DBG("Handle data IN, %zu | %u | %u",
 		pkt->length, buf->len, udc_mps_ep_size(ep_cfg));
 	min_len = MIN(pkt->length, buf->len);
-	memcpy(pkt->data, buf->data, min_len);
-	net_buf_pull(buf, min_len);
+	if (min_len > 0U) {
+		memcpy(pkt->data, buf->data, min_len);
+		net_buf_pull(buf, min_len);
+	}
 	pkt->length = min_len;
 
 	if (buf->len == 0 || pkt->length < udc_mps_ep_size(ep_cfg)) {
