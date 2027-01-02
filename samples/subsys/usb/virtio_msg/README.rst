@@ -18,11 +18,12 @@ The sample pairs a full-speed USB device with the out-of-tree Linux transport in
 This experimental binding implements the RNG subset of the
 `Virtio Over Messages proposal`_. It implements its own ``virtio_config_ops`` so that
 it can run on a kernel without the proposed virtio-msg core. The USB interface and
-mirror records in :zephyr_file:`drivers/vhost/vhost_usb_wire.h` are specific to this
+mirror records in :zephyr_file:`drivers/vhost/virtio_msg_usb.h` are specific to this
 prototype.
 
-The :ref:`USB VHost controller <vhost-usb>` handles negotiation, queue mirroring and
-USB transfers. The sample registers a queue-ready callback before enabling USB.
+The :ref:`message layer <vhost-msg>` handles negotiation and queue notifications.
+The :ref:`USB binding <vhost-usb>` mirrors the ring and transfers the records over USB.
+The sample registers a queue-ready callback before enabling USB.
 Each time the queue becomes ready, the callback initializes vringh. On each kick,
 the RNG backend fills the writable buffers, completes the chain and notifies the host.
 
@@ -125,9 +126,10 @@ From the Zephyr repository root, run the controller tests on the native simulato
 
 .. code-block:: console
 
-   west twister -p native_sim/native/64 -T tests/drivers/vhost/usb
+   west twister -p native_sim/native/64 -T tests/drivers/vhost/msg -T tests/drivers/vhost/usb
 
-The ring test covers feature rejection, malformed chains, duplicate submissions and
+The message test exercises a four-entry queue without USB or mirror records.
+The USB ring test covers feature rejection, malformed chains, duplicate submissions and
 16-bit index wraparound. The virtual USB host enumerates the device, negotiates the
 queue over EP0 and checks the bulk response for a two-buffer chain. It then resets
 the Virtio device and repeats the transfer. These tests use a deterministic backend

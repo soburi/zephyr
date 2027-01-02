@@ -218,8 +218,8 @@ static inline bool vhost_queue_ready(const struct device *dev, uint16_t queue_id
 /**
  * @brief Register device-wide queue ready callback
  *
- * A controller device reset unregisters the callback. The USB controller
- * keeps the callback across USB disconnects and host-initiated VIRTIO resets
+ * A controller device reset unregisters the callback. Virtio Over Messages
+ * keeps the callback across transport disconnects and host-initiated VIRTIO resets
  * so the backend can initialize the next queue.
  *
  * @param dev         VHost controller device

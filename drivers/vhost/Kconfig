@@ -10,6 +10,22 @@ menuconfig VHOST
 
 if VHOST
 
+config VHOST_MSG
+	bool
+	help
+	  Handle Virtio Over Messages control requests and queue events for
+	  a single device with one split virtqueue.
+
+config VHOST_MSG_USB
+	bool "Virtio Over Messages via USB"
+	default y
+	depends on DT_HAS_ZEPHYR_VHOST_USB_ENABLED
+	depends on USB_DEVICE_STACK_NEXT && USBD_MAX_SPEED_FULL
+	select VHOST_MSG
+	help
+	  Transfer Virtio messages over a vendor-specific USB interface.
+	  Mirror one queue of device-writable buffers over bulk endpoints.
+
 config VHOST_REMOTEPROC
 	bool "Remoteproc VIRTIO backend controller"
 	default y
@@ -21,16 +37,6 @@ config VHOST_REMOTEPROC
 	help
 	  Publish a VIRTIO device in the firmware resource table and serve its
 	  split virtqueue over coherent shared memory and IPM doorbells.
-
-config VHOST_USB
-	bool "USB VIRTIO message backend controller"
-	default y
-	depends on DT_HAS_ZEPHYR_VHOST_USB_ENABLED
-	depends on USB_DEVICE_STACK_NEXT && USBD_MAX_SPEED_FULL
-	help
-	  Expose a VHost controller as a vendor-specific USB interface.
-	  Transfer Virtio control messages over endpoint zero and mirror
-	  one split queue of device-writable buffers over bulk endpoints.
 
 config VHOST_VRINGH_OPENAMP
 	bool "OpenAMP virtqueue adapter for vringh"

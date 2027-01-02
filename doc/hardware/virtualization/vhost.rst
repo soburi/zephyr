@@ -64,10 +64,26 @@ suppression. Both implementations share vringh descriptor validation and control
 buffer mapping. Disable the option to use the native split ring implementation.
 The :zephyr:code-sample:`vhost` sample uses the same RNG backend with either implementation.
 
+.. _vhost-msg:
+
+Virtio Over Messages
+********************
+
+The message layer handles device identification, feature negotiation, status transitions
+and setup of one split virtqueue. It validates ``EVENT_AVAIL`` before delivering a kick
+and generates ``EVENT_USED`` on notification. The wire definitions in
+:zephyr_file:`drivers/vhost/virtio_msg.h` are shared with the Linux sample driver.
+
+A transport selects :kconfig:option:`CONFIG_VHOST_MSG` and supplies the device IDs,
+queue size and callbacks in :zephyr_file:`drivers/vhost/vhost_msg.h`. It provides the
+ring and buffer mappings through the VHost API. A transport that mirrors the ring
+can import the records following an available event before the backend runs.
+The transport sends the used event with any corresponding completion data.
+
 .. _vhost-usb:
 
-USB
-***
+USB binding
+===========
 
 The experimental USB controller mirrors a split virtqueue between a full-speed USB
 device and a host without shared memory. The :zephyr:code-sample:`virtio-msg-usb`
@@ -76,7 +92,7 @@ sample includes a Linux transport for the VIRTIO entropy device.
 Enable :kconfig:option:`CONFIG_VHOST`, :kconfig:option:`CONFIG_USB_DEVICE_STACK_NEXT`
 and :kconfig:option:`CONFIG_USBD_MAX_SPEED_FULL`. Define one :dtcompatible:`zephyr,vhost-usb`
 node with the Virtio device and vendor IDs and set ``queue-size-max`` to eight.
-:kconfig:option:`CONFIG_VHOST_USB` provides the ``virtio_msg`` USB class. Register the
+:kconfig:option:`CONFIG_VHOST_MSG_USB` provides the ``virtio_msg`` USB class. Register the
 class in the full-speed configuration and call :c:func:`vhost_register_virtq_ready_cb`
 before enabling USB.
 

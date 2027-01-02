@@ -11,7 +11,8 @@
 
 #include <usbh_ch9.h>
 #include <usbh_device.h>
-#include "vhost_usb.h"
+#include "vhost_msg.h"
+#include "vhost_msg_usb.h"
 
 static const struct device *const controller = DEVICE_DT_GET(DT_NODELABEL(vhost_test));
 
@@ -47,10 +48,10 @@ static void ready(const struct device *dev, uint16_t id, void *arg)
 	zassert_ok(vringh_init_device(&vrh, dev, id, descs, ARRAY_SIZE(descs), kick));
 }
 
-static struct vmu_control exchange(struct usb_device *udev, uint8_t id, size_t count,
-				   size_t response, struct vmu_control req)
+static struct virtio_msg_control exchange(struct usb_device *udev, uint8_t id, size_t count,
+					  size_t response, struct virtio_msg_control req)
 {
-	struct vmu_control reply = {0};
+	struct virtio_msg_control reply = {0};
 	uint16_t len = sizeof(req.hdr) + count * sizeof(uint32_t);
 	uint16_t size = sizeof(reply.hdr) + response * sizeof(uint32_t);
 
@@ -58,7 +59,7 @@ static struct vmu_control exchange(struct usb_device *udev, uint8_t id, size_t c
 	req.hdr.token = sys_cpu_to_le16(42U);
 	req.hdr.size = sys_cpu_to_le16(len);
 	if (udev == NULL) {
-		zassert_ok(vhost_usb_control(controller, &req, len, &reply));
+		zassert_ok(vhost_msg_control(controller, &req, len, &reply));
 	} else {
 		struct net_buf *buf = usbh_xfer_buf_alloc(udev, sizeof(req));
 
@@ -80,46 +81,47 @@ static struct vmu_control exchange(struct usb_device *udev, uint8_t id, size_t c
 
 static void status(struct usb_device *udev, uint32_t value, uint32_t expected)
 {
-	struct vmu_control req = {.words[0] = sys_cpu_to_le32(value)};
-	struct vmu_control reply = exchange(udev, VMU_SET_STATUS, 1U, 1U, req);
+	struct virtio_msg_control req = {.words[0] = sys_cpu_to_le32(value)};
+	struct virtio_msg_control reply = exchange(udev, VIRTIO_MSG_SET_STATUS, 1U, 1U, req);
 
 	zassert_equal(sys_le32_to_cpu(reply.words[0]), expected);
 }
 
 static void negotiate(struct usb_device *udev)
 {
-	struct vmu_control req = {0};
-	struct vmu_control reply;
+	struct virtio_msg_control req = {0};
+	struct virtio_msg_control reply;
 
-	reply = exchange(udev, VMU_GET_INFO, 0U, 11U, req);
+	reply = exchange(udev, VIRTIO_MSG_GET_INFO, 0U, 11U, req);
 	zassert_equal(sys_le32_to_cpu(reply.words[0]), 4U);
 	zassert_equal(sys_le32_to_cpu(reply.words[1]), 0x2fe3U);
 	status(udev, 0U, 0U);
 	status(udev, 1U, 1U);
 	status(udev, 3U, 3U);
 	req.words[1] = sys_cpu_to_le32(2U);
-	reply = exchange(udev, VMU_GET_FEATURES, 2U, 4U, req);
+	reply = exchange(udev, VIRTIO_MSG_GET_FEATURES, 2U, 4U, req);
 	zassert_equal(reply.words[2], 0U);
 	zassert_equal(sys_le32_to_cpu(reply.words[3]), 1U);
 	req.words[3] = reply.words[3];
 	req.words[2] = sys_cpu_to_le32(BIT(VIRTIO_RING_F_EVENT_IDX));
-	exchange(udev, VMU_SET_FEATURES, 4U, 0U, req);
+	exchange(udev, VIRTIO_MSG_SET_FEATURES, 4U, 0U, req);
 	status(udev, 11U, 3U);
 	req.words[2] = 0U;
-	exchange(udev, VMU_SET_FEATURES, 4U, 0U, req);
+	exchange(udev, VIRTIO_MSG_SET_FEATURES, 4U, 0U, req);
 	status(udev, 11U, 11U);
 	status(udev, 15U, 11U);
 	req.words[1] = sys_cpu_to_le32(1U);
 	req.words[2] = sys_cpu_to_le32(VMU_QUEUE_SIZE);
 	req.words[3] = 0U;
-	exchange(udev, VMU_SET_QUEUE, 10U, 0U, req);
-	reply = exchange(udev, VMU_GET_QUEUE, 1U, 10U, req);
+	exchange(udev, VIRTIO_MSG_SET_QUEUE, 10U, 0U, req);
+	reply = exchange(udev, VIRTIO_MSG_GET_QUEUE, 1U, 10U, req);
 	zassert_equal(sys_le32_to_cpu(reply.words[3]), 1U);
 	status(udev, 15U, 15U);
 }
 
 static const struct vmu_avail chain = {
-	.hdr = {.id = VMU_EVENT_AVAIL, .size = sys_cpu_to_le16(VMU_AVAIL_SIZE)},
+	.event.hdr.id = VIRTIO_MSG_EVENT_AVAIL,
+	.event.hdr.size = sys_cpu_to_le16(sizeof(struct virtio_msg_avail)),
 	.idx = sys_cpu_to_le16(1U),
 	.head = sys_cpu_to_le16(5U),
 	.desc[5] = {sys_cpu_to_le32(24U), sys_cpu_to_le16(VMU_WRITE | VMU_NEXT),
@@ -133,24 +135,27 @@ ZTEST(vhost_usb, test_ring)
 	struct vmu_used u;
 
 	zassert_ok(vhost_register_virtq_ready_cb(controller, ready, NULL));
-	zassert_equal(vhost_usb_submit(controller, &a, &u), -ENODEV);
+	zassert_equal(vhost_msg_usb_submit(controller, &a, &u), -ENODEV);
 	negotiate(NULL);
+	a.event.hdr.size = sys_cpu_to_le16(sizeof(a));
+	zassert_equal(vhost_msg_usb_submit(controller, &a, &u), -EINVAL);
+	a = chain;
 	a.desc[1].flags = sys_cpu_to_le16(VMU_WRITE | VMU_NEXT);
 	a.desc[1].next = a.head;
-	zassert_equal(vhost_usb_submit(controller, &a, &u), -EINVAL);
+	zassert_equal(vhost_msg_usb_submit(controller, &a, &u), -EINVAL);
 	a.desc[1].flags = 0U;
-	zassert_equal(vhost_usb_submit(controller, &a, &u), -EINVAL);
+	zassert_equal(vhost_msg_usb_submit(controller, &a, &u), -EINVAL);
 	a.desc[1].flags = sys_cpu_to_le16(VMU_WRITE);
 	a.desc[1].len = sys_cpu_to_le32(VMU_DATA_SIZE);
-	zassert_equal(vhost_usb_submit(controller, &a, &u), -EINVAL);
+	zassert_equal(vhost_msg_usb_submit(controller, &a, &u), -EINVAL);
 	a = chain;
 	for (uint32_t i = 1U; i <= 65537U; i++) {
 		a.idx = sys_cpu_to_le16((uint16_t)i);
-		zassert_ok(vhost_usb_submit(controller, &a, &u));
+		zassert_ok(vhost_msg_usb_submit(controller, &a, &u));
 		zassert_equal(u.idx, a.idx);
 		zassert_equal(u.head, a.head);
 	}
-	zassert_equal(vhost_usb_submit(controller, &a, &u), -EINVAL);
+	zassert_equal(vhost_msg_usb_submit(controller, &a, &u), -EINVAL);
 	zassert_ok(vhost_set_device_status(controller, BIT(DEVICE_STATUS_NEEDS_RESET)));
 	zassert_false(vhost_queue_ready(controller, 0U));
 	status(NULL, 0U, 0U);
@@ -224,7 +229,7 @@ ZTEST(vhost_usb, test_usb_reset)
 		bulk(udev, 0x81U, buf);
 		zassert_equal(buf->len, sizeof(u));
 		memcpy(&u, buf->data, sizeof(u));
-		zassert_equal(u.hdr.id, VMU_EVENT_USED);
+		zassert_equal(u.event.hdr.id, VIRTIO_MSG_EVENT_USED);
 		zassert_equal(u.head, chain.head);
 		zassert_equal(u.idx, chain.idx);
 		zassert_equal(sys_le32_to_cpu(u.len), 64U);
